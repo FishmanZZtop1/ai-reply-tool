@@ -7,6 +7,7 @@ import CookieConsentBanner from './components/CookieConsentBanner'
 import ErrorBoundary from './components/ErrorBoundary'
 import FAQSection from './components/FAQSection'
 import HowToManageXRepliesWithAI from './components/use-cases/HowToManageXRepliesWithAI'
+import HomepageArticle from './components/HomepageArticle'
 import SimpleBackground from './components/SimpleBackground'
 import { CustomCursor } from './motion/Cursor'
 import { springs } from './motion/config'
@@ -17,6 +18,7 @@ import { useConfigOptions } from './hooks/useConfigOptions'
 import { ApiError, apiPost } from './lib/apiClient'
 import { isSupabaseConfigured } from './lib/supabaseClient'
 import { GENERATION_LIMITS } from './features/generation/schema'
+import { HOMEPAGE_DESCRIPTION, HOMEPAGE_H1, HOMEPAGE_LEAD, HOMEPAGE_TITLE } from './content/homepageCopy'
 
 const ProductSections = lazy(() => import('./components/ProductSections'))
 const PricingModal = lazy(() => import('./components/modals/PricingModal'))
@@ -32,11 +34,11 @@ const PENDING_GENERATION_TTL_MS = 1000 * 60 * 60
 const USE_CASE_X_PATH = '/use-cases/how-to-manage-x-replies-with-ai'
 
 const ROOT_METADATA = {
-    title: 'AI Reply Tool | Context-Aware Responses for X, Reddit & Email',
-    description: 'Stop using robotic templates. Our AI Reply Tool analyzes full conversation threads to generate instant, human-like responses in milliseconds. Perfect for founders, creators, and customer support.',
-    keywords: 'AI reply tool, AI text generator, context-aware AI, social media auto reply, customer support AI',
-    ogTitle: 'AI Reply Tool - Never Sound Like a Bot Again',
-    ogDescription: 'Generate perfectly contextualized replies for X, Reddit, and emails in < 1s.',
+    title: HOMEPAGE_TITLE,
+    description: HOMEPAGE_DESCRIPTION,
+    keywords: 'AI reply tool, ai response, AI text generator, context-aware AI, social media auto reply, customer support AI',
+    ogTitle: HOMEPAGE_TITLE,
+    ogDescription: HOMEPAGE_DESCRIPTION,
     url: 'https://aireplytool.com/',
     image: 'https://aireplytool.com/icon.png',
 }
@@ -655,37 +657,17 @@ function App() {
                                         </div>
                                     )}
 
-                                    <motion.div
-                                        className="text-center mb-12"
-                                        initial={{ opacity: 0, y: 30 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        transition={{ type: 'spring', ...springs.smooth }}
-                                    >
-                                        <motion.span
-                                            className="label-aurora mb-4 inline-block"
-                                            initial={{ opacity: 0, y: 10 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            transition={{ delay: 0.1, type: 'spring', ...springs.snappy }}
-                                        >
+                                    <div className="text-center mb-12">
+                                        <span className="label-aurora mb-4 inline-block">
                                             AI Reply
-                                        </motion.span>
-                                        <motion.h1
-                                            className="heading-aurora text-5xl sm:text-6xl lg:text-7xl font-bold mb-5"
-                                            initial={{ opacity: 0, y: 20 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            transition={{ delay: 0.15, type: 'spring', ...springs.smooth }}
-                                        >
-                                            The Context-Aware <span className="text-pink-500">AI Reply Tool</span>
-                                        </motion.h1>
-                                        <motion.p
-                                            className="mt-4 text-lg md:text-xl text-gray-600 max-w-2xl mx-auto"
-                                            initial={{ opacity: 0, y: 10 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            transition={{ delay: 0.2, type: 'spring', ...springs.smooth }}
-                                        >
-                                            Don&apos;t just reply. Engage. Our AI analyzes the entire conversation thread to generate spot-on, human-like responses for X, Reddit, and your inbox in milliseconds.
-                                        </motion.p>
-                                    </motion.div>
+                                        </span>
+                                        <h1 className="heading-aurora text-4xl sm:text-5xl font-bold mb-5">
+                                            {HOMEPAGE_H1}
+                                        </h1>
+                                        <p className="mt-4 text-lg md:text-xl text-gray-600 max-w-2xl mx-auto">
+                                            {HOMEPAGE_LEAD}
+                                        </p>
+                                    </div>
 
                                     <motion.div
                                         initial={{ opacity: 0, y: 40 }}
@@ -702,18 +684,11 @@ function App() {
                                         />
                                     </motion.div>
 
+                                    <HomepageArticle />
+
                                     <Suspense fallback={<div className="h-96 flex items-center justify-center"><div className="w-8 h-8 rounded-full border-2 border-pink-500 border-t-transparent animate-spin"></div></div>}>
                                         <ProductSections />
                                     </Suspense>
-
-                                    <section className="mt-32 max-w-4xl mx-auto text-gray-700 space-y-12 px-4">
-                                        <div className="text-center mb-16">
-                                            <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-6">Why Use Our AI Reply Generator?</h2>
-                                            <p className="text-lg leading-relaxed text-gray-500 max-w-2xl mx-auto">
-                                                Communication is hard. Whether you are facing a flooded inbox or a tricky text message, finding the right words takes time and mental energy. Our AI Reply Generator uses advanced language models to understand the context of your incoming message and craft a response that sounds exactly like you, only better.
-                                            </p>
-                                        </div>
-                                    </section>
 
                                     <FAQSection />
                                 </>
