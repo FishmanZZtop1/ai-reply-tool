@@ -15,11 +15,11 @@ const faqs = [
     },
     {
         question: "Is this AI Reply Tool Free?",
-        answer: "Yes! We offer a one-time bonus of massive free credits on your very first login to generate high-quality responses. Share the tool with your friends to unlock even more free credits! For power users who need unlimited replies, we offer affordable premium plans. This tool is designed to be the fastest free AI text reply generator on the market."
+        answer: "You can start without paying. A new account receives 500 permanent credits once, and each generation costs 100 credits. An invite code adds 200 permanent credits for the person who shared it. Paid plans add more credits: a 2000-credit pack, Pro membership with 2000 timed credits per day, and Lifetime Pro with 5000 timed credits per day. Timed credits reset daily and are spent before permanent credits."
     },
     {
         question: "Is my data private?",
-        answer: "Yes. We do not store your personal messages. All processing is done securely via AI API and discarded."
+        answer: "The message you paste is not saved as raw text. The generation record stores a hash of that message plus metadata: character count, variations, language, model, and status. Reply drafts are returned to your browser, and a copy is kept with the credit charge so a finished request can be shown again. This browser also keeps up to 50 recent drafts locally."
     }
 ]
 
