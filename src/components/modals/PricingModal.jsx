@@ -1,412 +1,193 @@
-/**
- * Pricing Modal - Physics-based Animation
- * 
- * Features:
- * - Spring-based modal entrance with overshoot
- * - 3D tilt cards with sheen effect
- * - Smooth backdrop blur transition
- */
-
-import { memo, useState, useEffect, useRef } from 'react'
-import { motion, AnimatePresence, useMotionValue, useSpring, useReducedMotion } from 'framer-motion'
-import { modalBackdrop, modalContent, springs } from '../../motion/config'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { motion, useMotionValue, useSpring } from 'framer-motion'
 import { UnstyledButton } from '@mantine/core'
-import { CHECKOUT_TAX_NOTICE } from '../../content/homepageCopy'
+import { useMediaQuery } from '@mantine/hooks'
+import { Check, Puzzle, X } from 'lucide-react'
+import { modalContent } from '../../motion/config'
+import { CHECKOUT_TAX_NOTICE, chromeStoreUrl } from '../../content/homepageCopy'
 import { useDialogFocus } from './useDialogFocus'
 
-// 3D Tilt Card for pricing
-function PricingCard({ children, className, isPopular, style }) {
-    const ref = useRef(null)
-    const reduced = useReducedMotion()
+const control = 'min-h-11 text-center font-semibold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#980969] disabled:opacity-60 disabled:cursor-not-allowed motion-safe:transition-transform motion-safe:duration-100 ease-[cubic-bezier(0.23,1,0.32,1)] motion-safe:enabled:active:not-focus-visible:scale-[0.98] motion-safe:enabled:active:duration-150'
+const berry = 'bg-gradient-to-r from-[#ab0b76] to-[#c1286a] text-white'
+const fade = { duration: 0.2, ease: [0.23, 1, 0.32, 1] }
 
+function PricingCard({ title, icon, terms, price, billing, features, className, actionClass,
+    plan, action, onCheckout, checkoutLoadingPlan, lifetime = false }) {
+    const tilt = useMediaQuery('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)')
     const rotateX = useMotionValue(0)
     const rotateY = useMotionValue(0)
-
     const springRotateX = useSpring(rotateX, { stiffness: 300, damping: 30 })
     const springRotateY = useSpring(rotateY, { stiffness: 300, damping: 30 })
 
-    const handleMouseMove = (e) => {
-        if (reduced || !ref.current) return
-        const rect = ref.current.getBoundingClientRect()
-        const centerX = rect.left + rect.width / 2
-        const centerY = rect.top + rect.height / 2
-        const percentX = (e.clientX - centerX) / (rect.width / 2)
-        const percentY = (e.clientY - centerY) / (rect.height / 2)
-
-        rotateY.set(percentX * 6)
-        rotateX.set(-percentY * 6)
-    }
-
-    const handleMouseLeave = () => {
-        rotateX.set(0)
-        rotateY.set(0)
+    function handleMouseMove(event) {
+        const rect = event.currentTarget.getBoundingClientRect()
+        rotateY.set(((event.clientX - rect.left) / rect.width - 0.5) * 8)
+        rotateX.set((0.5 - (event.clientY - rect.top) / rect.height) * 8)
     }
 
     return (
         <motion.div
-            ref={ref}
-            className={`relative rounded-2xl p-4 sm:p-6 overflow-hidden ${className}`}
-            onMouseMove={handleMouseMove}
-            onMouseLeave={handleMouseLeave}
-            style={{
-                ...style,
-                rotateX: springRotateX,
-                rotateY: springRotateY,
-                transformStyle: 'preserve-3d',
-                perspective: 1000
-            }}
-            whileHover={{
-                scale: 1.03,
-                boxShadow: isPopular
-                    ? '0 30px 60px rgba(228, 19, 162, 0.3), 0 0 0 3px rgba(228, 19, 162, 0.3)'
-                    : '0 25px 50px rgba(0, 0, 0, 0.15), 0 0 0 2px rgba(228, 19, 162, 0.2)'
-            }}
-            transition={{ type: 'spring', stiffness: 300, damping: 25 }}
+            className={`flex min-w-0 flex-col rounded-2xl border p-4 sm:p-5 ${className}`}
+            onMouseMove={tilt ? handleMouseMove : undefined}
+            onMouseLeave={() => { rotateX.set(0); rotateY.set(0) }}
+            style={tilt ? { rotateX: springRotateX, rotateY: springRotateY, transformPerspective: 1000 } : undefined}
         >
-            {children}
-            <p className="mt-3 text-center text-xs text-gray-600">{CHECKOUT_TAX_NOTICE}</p>
-            {/* Sheen overlay */}
-            <div
-                className="absolute inset-0 pointer-events-none rounded-2xl opacity-0 hover:opacity-100 transition-opacity duration-300"
-                style={{
-                    background: `radial-gradient(circle at 50% 50%, rgba(255,255,255,0.2) 0%, transparent 60%)`
-                }}
-            />
+            <div className="text-center">
+                <div className="text-4xl mb-2" aria-hidden="true">{icon}</div>
+                <h3 className="text-xl font-bold text-gray-900">{title}</h3>
+                <div className="flex min-h-13 items-center justify-center my-2 text-sm text-gray-700">{terms}</div>
+                <div aria-live="polite" aria-atomic="true">
+                    <div className={`text-4xl font-bold tabular-nums ${lifetime ? 'text-amber-800' : 'text-[#ab0b76]'}`}>{price}</div>
+                    <p className="text-sm text-gray-600 mt-1">{billing}</p>
+                </div>
+            </div>
+            <ul className="space-y-2 my-5 text-sm text-gray-700">
+                {features.map(feature => (
+                    <li key={feature} className="flex items-start gap-2">
+                        <Check aria-hidden="true" size={16} className="text-emerald-700 shrink-0 mt-0.5" />
+                        {feature}
+                    </li>
+                ))}
+            </ul>
+            <UnstyledButton
+                onClick={() => onCheckout?.(plan)}
+                disabled={Boolean(checkoutLoadingPlan)}
+                aria-busy={checkoutLoadingPlan === plan}
+                aria-describedby={`${plan}-tax`}
+                className={`${control} mt-auto w-full py-2.5 rounded-xl text-sm ${actionClass}`}
+            >
+                {checkoutLoadingPlan === plan ? 'Redirecting...' : action}
+            </UnstyledButton>
+            <p id={`${plan}-tax`} className="mt-3 text-center text-xs text-gray-600">{CHECKOUT_TAX_NOTICE}</p>
         </motion.div>
     )
 }
 
 const PricingModal = memo(function PricingModal({ isOpen, onClose, onCheckout, checkoutLoadingPlan, checkoutError = '' }) {
     const dialog = useDialogFocus(isOpen, onClose)
-    const [monthlyType, setMonthlyType] = useState('subscription')
-    const [countdown, setCountdown] = useState({ days: 14, hours: 23, minutes: 59, seconds: 59 })
+    const [autoRenew, setAutoRenew] = useState(true)
+    const [keyboardOpen] = useState(() => typeof document !== 'undefined' && document.activeElement?.matches(':focus-visible'))
+    const reduced = useMediaQuery('(prefers-reduced-motion: reduce)', false, { getInitialValueInEffect: false })
+    const error = useRef(null)
+    const close = useRef(null)
 
-    useEffect(() => {
-        if (!isOpen) return
-
-        const timer = setInterval(() => {
-            setCountdown(prev => {
-                let { days, hours, minutes, seconds } = prev
-                seconds--
-                if (seconds < 0) { seconds = 59; minutes-- }
-                if (minutes < 0) { minutes = 59; hours-- }
-                if (hours < 0) { hours = 23; days-- }
-                if (days < 0) return prev
-                return { days, hours, minutes, seconds }
-            })
-        }, 1000)
-
-        return () => clearInterval(timer)
+    // Mantine defers initial focus. Capture a fast Escape as soon as the dialog mounts.
+    useLayoutEffect(() => {
+        if (isOpen) close.current?.focus({ preventScroll: true })
     }, [isOpen])
 
+    useEffect(() => {
+        if (checkoutLoadingPlan) close.current?.focus({ preventScroll: true })
+        if (checkoutError) {
+            error.current?.focus({ preventScroll: true })
+            error.current?.scrollIntoView({ block: 'nearest' })
+        }
+    }, [checkoutLoadingPlan, checkoutError])
+
+    if (!isOpen) return null
+
+    const checkout = { onCheckout, checkoutLoadingPlan }
+    const listing = chromeStoreUrl(import.meta.env.VITE_CHROME_WEB_STORE_URL)
     return (
-        <AnimatePresence>
-            {isOpen && (
-                <div className="fixed inset-0 z-[1100] flex items-center justify-center p-4">
-                    {/* Backdrop with blur */}
-                    <motion.div
-                        className="absolute inset-0 bg-black/30"
-                        style={{ backdropFilter: 'blur(8px)' }}
-                        variants={modalBackdrop}
-                        initial="hidden"
-                        animate="visible"
-                        exit="exit"
+        <div className="fixed inset-0 z-[1100] flex items-center justify-center p-3 sm:p-4">
+            <motion.div
+                className="absolute inset-0 bg-black/30 backdrop-blur-[8px] [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none"
+                initial={keyboardOpen ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={fade}
+                onClick={onClose}
+            />
+            <motion.div
+                {...dialog}
+                aria-labelledby="pricing-dialog-title"
+                className="relative w-full max-w-lg min-[860px]:max-w-[60rem] max-h-[94dvh] overflow-y-auto overscroll-contain scroll-pt-14 rounded-3xl border border-white/60 bg-white/95 p-4 sm:p-7 shadow-[0_25px_80px_rgba(0,0,0,0.15)]"
+                initial={keyboardOpen ? false : { opacity: 0, transform: reduced ? 'none' : 'translateY(40px) scale(0.95)' }}
+                animate={{ opacity: 1, transform: reduced ? 'none' : 'translateY(0px) scale(1)' }}
+                transition={reduced ? fade : modalContent.visible.transition}
+            >
+                <div className="sticky z-10 -top-4 -mx-4 -mt-4 sm:-top-7 sm:-mx-7 sm:-mt-7 h-14 flex items-center justify-center bg-white">
+                    <span className="text-xs font-bold uppercase tracking-widest text-[#ab0b76]">Pricing</span>
+                    <UnstyledButton
+                        ref={close}
                         onClick={onClose}
-                    />
-
-                    {/* Modal Content */}
-                    <motion.div
-                        {...dialog}
-                        aria-labelledby="pricing-dialog-title"
-                        className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl p-4 sm:p-8"
-                        style={{
-                            background: 'linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.9) 100%)',
-                            boxShadow: '0 25px 80px rgba(0,0,0,0.15)',
-                            border: '1px solid rgba(255,255,255,0.6)'
-                        }}
-                        variants={modalContent}
-                        initial="hidden"
-                        animate="visible"
-                        exit="exit"
+                        aria-label="Close pricing modal"
+                        className={`${control} absolute right-2 sm:right-4 w-11 flex items-center justify-center rounded-xl text-gray-600 hover:bg-gray-100`}
                     >
-                        {/* Close Button */}
-                        <UnstyledButton component={motion.button}
-                            onClick={onClose}
-                            aria-label="Close pricing modal"
-                            className="absolute top-5 right-5 w-10 h-10 flex items-center justify-center rounded-xl text-gray-400 hover:text-gray-600 hover:bg-gray-100"
-                            whileHover={{ scale: 1.1 }}
-                            whileTap={{ scale: 0.9 }}
-                            transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                        >
-                            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                                <path d="M18 6L6 18M6 6l12 12" />
-                            </svg>
-                        </UnstyledButton>
-
-                        {/* Title */}
-                        <motion.div
-                            className="text-center mb-10"
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.1, type: 'spring', ...springs.smooth }}
-                        >
-                            <span className="text-xs font-bold uppercase tracking-widest text-[#E413A2] mb-3 block">Pricing</span>
-                            <h2 id="pricing-dialog-title" className="text-3xl font-bold text-gray-900">Choose Your Plan</h2>
-                        </motion.div>
-
-                        {checkoutError && (
-                            <motion.div
-                                role="alert"
-                                className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-                                initial={{ opacity: 0, y: 8 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ type: 'spring', ...springs.snappy }}
-                            >
-                                {checkoutError}
-                            </motion.div>
-                        )}
-
-                        {/* Plans Grid */}
-                        <div className="grid md:grid-cols-3 gap-5">
-                            {/* Plan 1: Credit Pack */}
-                            <motion.div
-                                initial={{ opacity: 0, y: 40 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ delay: 0.15, type: 'spring', ...springs.smooth }}
-                            >
-                                <PricingCard
-                                    className="bg-white/80 border border-gray-100"
-                                    style={{ boxShadow: '0 4px 20px rgba(0,0,0,0.04)' }}
-                                >
-                                    <div className="text-center mb-6">
-                                        <div className="text-4xl mb-3">💎</div>
-                                        <h3 className="text-xl font-bold text-gray-900 mb-1">2000 Credits Welcome Pack</h3>
-                                        <p className="text-gray-400 text-xs">One-time purchase</p>
-                                    </div>
-
-                                    <div className="text-center mb-6">
-                                        <div className="text-4xl font-bold bg-gradient-to-r from-[#E413A2] to-[#FF789A] bg-clip-text text-transparent">$2.99</div>
-                                        <div className="text-sm text-gray-400 line-through mt-1">$8.8</div>
-                                    </div>
-
-                                    <ul className="space-y-3 mb-6 text-sm">
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-emerald-500 mt-0.5">✓</span>
-                                            <span className="text-gray-600">1500 credits + <span className="text-[#E413A2] font-semibold">500 bonus</span></span>
-                                        </li>
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-emerald-500 mt-0.5">✓</span>
-                                            <span className="text-gray-600">Permanent credits never expire</span>
-                                        </li>
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-emerald-500 mt-0.5">✓</span>
-                                            <span className="text-gray-600">Stackable purchases</span>
-                                        </li>
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-emerald-500 mt-0.5">✓</span>
-                                            <span className="text-gray-600">10% off coupon after use</span>
-                                        </li>
-                                    </ul>
-
-                                    <UnstyledButton component={motion.button}
-                                        onClick={() => onCheckout?.('credit_pack_starter')}
-                                        disabled={Boolean(checkoutLoadingPlan)}
-                                        className="w-full text-center py-3 rounded-xl font-semibold text-sm border border-gray-200 text-gray-700 disabled:opacity-60 disabled:cursor-not-allowed"
-                                        whileHover={{
-                                            scale: 1.02,
-                                            borderColor: 'rgba(228, 19, 162, 0.5)',
-                                            boxShadow: '0 8px 24px rgba(228, 19, 162, 0.15)'
-                                        }}
-                                        whileTap={{ scale: 0.98 }}
-                                        transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                                    >
-                                        {checkoutLoadingPlan === 'credit_pack_starter' ? 'Redirecting...' : 'Buy Now'}
-                                    </UnstyledButton>
-                                </PricingCard>
-                            </motion.div>
-
-                            {/* Plan 2: Monthly Member */}
-                            <motion.div
-                                initial={{ opacity: 0, y: 40 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ delay: 0.2, type: 'spring', ...springs.smooth }}
-                            >
-                                <PricingCard
-                                    isPopular
-                                    className="bg-gradient-to-br from-pink-50/80 to-pink-100/80 border-2 border-pink-200"
-                                    style={{ boxShadow: '0 8px 30px rgba(228, 19, 162, 0.15)' }}
-                                >
-                                    {/* Popular Badge - Corner Ribbon */}
-                                    <div className="absolute -top-1 -left-1 z-10">
-                                        <motion.div
-                                            className="bg-gradient-to-r from-[#E413A2] to-[#FF789A] text-white text-xs font-bold px-4 py-1.5 rounded-br-xl rounded-tl-xl shadow-lg"
-                                            animate={{ scale: [1, 1.02, 1] }}
-                                            transition={{ repeat: Infinity, duration: 2, ease: 'easeInOut' }}
-                                        >
-                                            🔥 Most Popular
-                                        </motion.div>
-                                    </div>
-
-                                    <div className="text-center mb-4 pt-2">
-                                        <div className="text-4xl mb-3">👑</div>
-                                        <h3 className="text-xl font-bold text-gray-900 mb-1">Pro Membership</h3>
-                                    </div>
-
-                                    {/* Toggle */}
-                                    <div className="flex justify-center mb-4">
-                                        <div className="inline-flex p-1 bg-white/80 rounded-full shadow-sm">
-                                            <UnstyledButton component={motion.button}
-                                                disabled={Boolean(checkoutLoadingPlan)}
-                                                aria-pressed={monthlyType === 'subscription'}
-                                                onClick={() => setMonthlyType('subscription')}
-                                                className={`px-2 sm:px-4 py-2 rounded-full text-xs font-semibold ${monthlyType === 'subscription'
-                                                    ? 'bg-gradient-to-r from-[#E413A2] to-[#FF789A] text-white shadow-md'
-                                                    : 'text-gray-500'}`}
-                                                whileHover={{ scale: 1.02 }}
-                                                whileTap={{ scale: 0.98 }}
-                                            >
-                                                Auto-renewal
-                                            </UnstyledButton>
-                                            <UnstyledButton component={motion.button}
-                                                disabled={Boolean(checkoutLoadingPlan)}
-                                                aria-pressed={monthlyType === 'single'}
-                                                onClick={() => setMonthlyType('single')}
-                                                className={`px-2 sm:px-4 py-2 rounded-full text-xs font-semibold ${monthlyType === 'single'
-                                                    ? 'bg-gradient-to-r from-[#E413A2] to-[#FF789A] text-white shadow-md'
-                                                    : 'text-gray-500'}`}
-                                                whileHover={{ scale: 1.02 }}
-                                                whileTap={{ scale: 0.98 }}
-                                            >
-                                                No renewal
-                                            </UnstyledButton>
-                                        </div>
-                                    </div>
-
-                                    <div className="text-center mb-6">
-                                        <motion.div
-                                            key={monthlyType}
-                                            className="text-4xl font-bold bg-gradient-to-r from-[#E413A2] to-[#FF789A] bg-clip-text text-transparent"
-                                            initial={{ opacity: 0, y: 10 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            transition={{ type: 'spring', stiffness: 300 }}
-                                        >
-                                            ${monthlyType === 'subscription' ? '29.9' : '39.9'}
-                                        </motion.div>
-                                        <div className="text-xs text-gray-500 mt-1">
-                                            {monthlyType === 'subscription' ? 'Per month · Cancel anytime' : 'One month · No renewal'}
-                                        </div>
-                                    </div>
-
-                                    <ul className="space-y-3 mb-6 text-sm">
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-emerald-500 mt-0.5">✓</span>
-                                            <span className="text-gray-600"><span className="text-[#E413A2] font-semibold">2000 timed credits</span> daily</span>
-                                        </li>
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-emerald-500 mt-0.5">✓</span>
-                                            <span className="text-gray-600">Timed credits reset daily (not cumulative)</span>
-                                        </li>
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-emerald-500 mt-0.5">✓</span>
-                                            <span className="text-gray-600">Top-up & invite credits are permanent</span>
-                                        </li>
-                                    </ul>
-
-                                    <UnstyledButton component={motion.button}
-                                        onClick={() => onCheckout?.(monthlyType === 'subscription' ? 'monthly_pro_auto' : 'monthly_pro_once')}
-                                        disabled={Boolean(checkoutLoadingPlan)}
-                                        className="w-full text-center py-3 rounded-xl font-semibold text-sm bg-gradient-to-r from-[#E413A2] to-[#FF789A] text-white disabled:opacity-60 disabled:cursor-not-allowed"
-                                        whileHover={{
-                                            scale: 1.02,
-                                            boxShadow: '0 12px 32px rgba(228, 19, 162, 0.4)'
-                                        }}
-                                        whileTap={{ scale: 0.98 }}
-                                        transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                                        style={{ boxShadow: '0 8px 24px rgba(228, 19, 162, 0.3)' }}
-                                    >
-                                        {checkoutLoadingPlan === (monthlyType === 'subscription' ? 'monthly_pro_auto' : 'monthly_pro_once')
-                                            ? 'Redirecting...'
-                                            : monthlyType === 'subscription' ? 'Subscribe Now' : 'Buy One Month'}
-                                    </UnstyledButton>
-                                </PricingCard>
-                            </motion.div>
-
-                            {/* Plan 3: Lifetime Member */}
-                            <motion.div
-                                initial={{ opacity: 0, y: 40 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ delay: 0.25, type: 'spring', ...springs.smooth }}
-                            >
-                                <PricingCard
-                                    className="bg-gradient-to-br from-amber-50/80 to-orange-50/80 border border-amber-200"
-                                    style={{ boxShadow: '0 4px 20px rgba(251,191,36,0.1)' }}
-                                >
-                                    {/* Urgency Banner */}
-                                    <motion.div
-                                        className="absolute top-0 left-0 right-0 py-2 text-center text-xs font-bold text-white rounded-t-2xl"
-                                        style={{ background: 'linear-gradient(90deg, #EF4444 0%, #F97316 50%, #EF4444 100%)' }}
-                                        animate={{
-                                            backgroundPosition: ['0% 50%', '100% 50%', '0% 50%']
-                                        }}
-                                        transition={{ repeat: Infinity, duration: 3, ease: 'linear' }}
-                                    >
-                                        🔥 Flash Sale · {countdown.days}d {String(countdown.hours).padStart(2, '0')}:{String(countdown.minutes).padStart(2, '0')}:{String(countdown.seconds).padStart(2, '0')} left
-                                    </motion.div>
-
-                                    <div className="text-center mb-4 pt-8">
-                                        <div className="text-4xl mb-3">🏆</div>
-                                        <h3 className="text-xl font-bold text-gray-900 mb-1">Lifetime Pro</h3>
-                                    </div>
-
-                                    <div className="text-center mb-6">
-                                        <div className="text-4xl font-bold bg-gradient-to-r from-amber-500 to-orange-500 bg-clip-text text-transparent">$188</div>
-                                        <div className="text-sm text-gray-400 line-through mt-1">$288</div>
-                                    </div>
-
-                                    <ul className="space-y-2.5 mb-6 text-sm">
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-emerald-500 mt-0.5">✓</span>
-                                            <span className="text-gray-600"><span className="text-amber-600 font-semibold">5000 timed credits</span> daily</span>
-                                        </li>
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-emerald-500 mt-0.5">✓</span>
-                                            <span className="text-gray-600">Timed credits reset daily (not cumulative)</span>
-                                        </li>
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-emerald-500 mt-0.5">✓</span>
-                                            <span className="text-gray-600">Top-up & invite credits are permanent</span>
-                                        </li>
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-emerald-500 mt-0.5">✓</span>
-                                            <span className="text-gray-600">Priority support</span>
-                                        </li>
-                                        <li className="flex items-start gap-2">
-                                            <span className="text-emerald-500 mt-0.5">✓</span>
-                                            <span className="text-gray-600">Free access to new features</span>
-                                        </li>
-                                    </ul>
-
-                                    <UnstyledButton component={motion.button}
-                                        onClick={() => onCheckout?.('lifetime_pro')}
-                                        disabled={Boolean(checkoutLoadingPlan)}
-                                        className="w-full text-center py-3 rounded-xl font-semibold text-sm bg-gradient-to-r from-amber-500 to-orange-500 text-white disabled:opacity-60 disabled:cursor-not-allowed"
-                                        whileHover={{
-                                            scale: 1.02,
-                                            boxShadow: '0 12px 32px rgba(251, 146, 60, 0.4)'
-                                        }}
-                                        whileTap={{ scale: 0.98 }}
-                                        transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                                        style={{ boxShadow: '0 8px 24px rgba(251, 146, 60, 0.3)' }}
-                                    >
-                                        {checkoutLoadingPlan === 'lifetime_pro' ? 'Redirecting...' : '🎉 Get Lifetime Access'}
-                                    </UnstyledButton>
-                                </PricingCard>
-                            </motion.div>
-                        </div>
-                    </motion.div>
+                        <X size={20} aria-hidden="true" />
+                    </UnstyledButton>
                 </div>
-            )}
-        </AnimatePresence>
+                <div className="text-center mb-5">
+                    <h2 id="pricing-dialog-title" className="text-2xl sm:text-3xl font-bold text-gray-900">Choose Your Plan</h2>
+                    <p className="mt-2 text-sm text-gray-600">
+                        New users get 500 free credits once. Each generation or rewrite costs 100 credits for up to 5 drafts.
+                    </p>
+                </div>
+                {checkoutError && (
+                    <div ref={error} tabIndex={-1} role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 wrap-anywhere">
+                        {checkoutError}
+                    </div>
+                )}
+                <div className="grid min-[860px]:grid-cols-3 gap-5">
+                    <PricingCard
+                        {...checkout}
+                        className="bg-white/80 border-gray-200 shadow-[0_4px_20px_rgba(0,0,0,0.04)]"
+                        icon="💎" title="Welcome Pack"
+                        terms="For occasional replies"
+                        price="$2.99" billing="One-time purchase"
+                        features={['2,000 permanent credits', '20 generations in total', 'Unused credits never expire']}
+                        plan="credit_pack_starter" action="Buy Now"
+                        actionClass="border border-gray-300 text-gray-700 hover:border-[#ab0b76]"
+                    />
+                    <PricingCard
+                        {...checkout}
+                        className="bg-gradient-to-br from-pink-50/80 to-pink-100/80 border-pink-200 shadow-[0_8px_30px_rgba(228,19,162,0.15)]"
+                        icon="👑" title="Pro Membership"
+                        terms={
+                            <div role="group" aria-label="Pro billing" className="inline-flex p-1 bg-white/90 rounded-full shadow-sm">
+                                {[true, false].map(recurring => (
+                                    <UnstyledButton
+                                        key={String(recurring)}
+                                        disabled={Boolean(checkoutLoadingPlan)}
+                                        aria-pressed={autoRenew === recurring}
+                                        onClick={() => setAutoRenew(recurring)}
+                                        className={`${control} px-2.5 py-2 rounded-full text-xs ${autoRenew === recurring ? berry : 'text-gray-600 hover:bg-pink-50'}`}
+                                    >
+                                        {recurring ? 'Auto-renewal' : 'No renewal'}
+                                    </UnstyledButton>
+                                ))}
+                            </div>
+                        }
+                        price={autoRenew ? '$29.90' : '$39.90'}
+                        billing={autoRenew ? 'Renews every month' : 'No automatic renewal'}
+                        features={['2,000 credits per day', '20 generations per day', autoRenew ? 'While subscribed' : 'For one calendar month']}
+                        plan={autoRenew ? 'monthly_pro_auto' : 'monthly_pro_once'}
+                        action={autoRenew ? 'Subscribe Now' : 'Buy One Month'}
+                        actionClass={`${berry} shadow-[0_8px_24px_rgba(228,19,162,0.25)] hover:brightness-95`}
+                    />
+                    <PricingCard
+                        {...checkout}
+                        lifetime
+                        className="bg-gradient-to-br from-amber-50/80 to-orange-50/80 border-amber-200 shadow-[0_4px_20px_rgba(251,191,36,0.1)]"
+                        icon="🏆" title="Lifetime Pro"
+                        terms="For a busy inbox"
+                        price="$188" billing="One-time purchase"
+                        features={['5,000 credits per day', '50 generations per day', 'Daily credits for life']}
+                        plan="lifetime_pro" action="Get Lifetime Access"
+                        actionClass="bg-gradient-to-r from-amber-400 to-orange-400 text-amber-950 shadow-[0_8px_24px_rgba(251,146,60,0.3)] hover:brightness-95"
+                    />
+                </div>
+                <p className="my-4 text-sm text-center text-gray-700">
+                    Daily credits are used before permanent credits. They reset at midnight UTC and don’t roll over.
+                </p>
+                <div className="flex items-start gap-3 rounded-2xl bg-white/90 border border-pink-100 p-4 text-sm text-gray-700">
+                    <Puzzle size={20} aria-hidden="true" className="shrink-0 text-[#ab0b76]" />
+                    <div>
+                        <h3 className="font-semibold text-gray-900 mb-1">Chrome extension{listing ? '' : ' (coming soon)'}</h3>
+                        <p>Use the same account and credits on the website and in Chrome with any plan. Draft and insert replies in Gmail, Outlook on the web, LinkedIn, WhatsApp Web and Slack. You send each reply yourself.</p>
+                    </div>
+                </div>
+            </motion.div>
+        </div>
     )
 })
 

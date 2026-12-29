@@ -1,3 +1,4 @@
+import { pages, pageMetadata } from '../src/content/replyPages.js'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
@@ -79,6 +80,35 @@ const listing = html.match(/href="(https:\/\/chromewebstore\.google\.com\/[^"]*)
 if (listing ? !chromeStoreUrl(listing[1]) || visible.includes(EXTENSION.pending) : !visible.includes(EXTENSION.pending)) {
     failures.push('expected a valid Chrome Web Store listing or a pending notice')
 }
+
+const sitemap = readFileSync(resolve('dist/sitemap.xml'), 'utf8')
+const urls = Array.from(sitemap.matchAll(/<loc>(.*?)<\/loc>/g), match => match[1])
+if (new Set(urls).size !== urls.length || !urls.includes(home)) failures.push('invalid sitemap URLs')
+for (const url of urls) {
+    const path = new URL(url).pathname
+    const file = readFileSync(resolve('dist', path.slice(1) + (path.endsWith('/') ? 'index.html' : '')), 'utf8')
+    if (!url.startsWith(home) || !file.includes(`rel="canonical" href="${url}"`)) failures.push('invalid sitemap canonical ' + url)
+}
+for (const key of ['path', 'heading', 'description']) {
+    if (new Set(pages.map(page => page[key])).size !== pages.length) failures.push('duplicate ' + key)
+}
+for (const page of pages) {
+    const { title, description, url } = pageMetadata(page)
+    const file = readFileSync(resolve('dist', page.path.slice(1), 'index.html'), 'utf8')
+    const source = decodeHtmlEntities(file)
+    if (!html.includes(`href="${page.path}"`) || !urls.includes(url)) failures.push('missing discovery link ' + url)
+    if (countBodyH1(file) !== 1 || extractH1Texts(file)[0] !== page.heading ||
+        !source.includes(`<title>${title}</title>`) || !source.includes(`rel="canonical" href="${url}"`) ||
+        !source.includes(`property="og:url" content="${url}"`) || /noindex/i.test(file) ||
+        (source.match(/<link rel="canonical"/g) || []).length !== 1 ||
+        source.split(`content="${description}"`).length !== 4 || source.split(`content="${title}"`).length !== 3 ||
+        JSON.parse(file.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]).url !== url ||
+        !page.faq.every(([q, a]) => source.includes(q) && source.includes(a)) ||
+        !pages.every(other => page === other || file.includes(`href="${other.path}"`))) {
+        failures.push('incorrect page markup ' + url)
+    }
+}
+console.log(`Verified ${pages.length} reply pages and ${urls.length} sitemap entries.`)
 
 process.stdout.write(`Homepage: ${wordCount} visible body words, ${h1Count} h1, ${EXAMPLES.items.length} scenarios, ${FAQ.items.length} questions.\n`)
 if (failures.length > 0) {

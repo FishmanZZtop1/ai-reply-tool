@@ -6,8 +6,8 @@ import Footer from './components/Footer'
 import CookieConsentBanner from './components/CookieConsentBanner'
 import ErrorBoundary from './components/ErrorBoundary'
 import FAQSection from './components/FAQSection'
-import HowToManageXRepliesWithAI from './components/use-cases/HowToManageXRepliesWithAI'
-import HomepageArticle from './components/HomepageArticle'
+import ReplyPage, { RelatedTools } from './components/ReplyPage'
+import { pageForPath, pageMetadata } from './content/replyPages'
 import SimpleBackground from './components/SimpleBackground'
 import { CustomCursor } from './motion/Cursor'
 import { springs } from './motion/config'
@@ -18,7 +18,7 @@ import { useConfigOptions } from './hooks/useConfigOptions'
 import { ApiError, apiPost } from './lib/apiClient'
 import { isSupabaseConfigured } from './lib/supabaseClient'
 import { GENERATION_LIMITS } from './features/generation/schema'
-import { HOMEPAGE_DESCRIPTION, HOMEPAGE_H1, HOMEPAGE_LEAD, HOMEPAGE_TITLE, HOMEPAGE_OG_DESCRIPTION, HOMEPAGE_TWITTER_DESCRIPTION, USE_CASE_X_URL } from './content/homepageCopy'
+import { HOMEPAGE_DESCRIPTION, HOMEPAGE_H1, HOMEPAGE_LEAD, HOMEPAGE_TITLE, HOMEPAGE_OG_DESCRIPTION, HOMEPAGE_TWITTER_DESCRIPTION } from './content/homepageCopy'
 
 const ProductSections = lazy(() => import('./components/ProductSections'))
 const PricingModal = lazy(() => import('./components/modals/PricingModal'))
@@ -31,7 +31,6 @@ const PENDING_INVITE_STORAGE_KEY = 'ai_reply_pending_invite_code'
 const SIGNUP_NOTICE_STORAGE_KEY_PREFIX = 'ai_reply_signup_notice_seen_'
 const PENDING_GENERATION_STORAGE_KEY = 'ai_reply_pending_generation_draft_v1'
 const PENDING_GENERATION_TTL_MS = 1000 * 60 * 60
-const USE_CASE_X_PATH = normalizePathname(USE_CASE_X_URL)
 
 const ROOT_METADATA = {
     title: HOMEPAGE_TITLE,
@@ -40,16 +39,6 @@ const ROOT_METADATA = {
     ogDescription: HOMEPAGE_OG_DESCRIPTION,
     twitterDescription: HOMEPAGE_TWITTER_DESCRIPTION,
     url: 'https://aireplytool.com/',
-    image: 'https://aireplytool.com/icon.png',
-}
-
-const USE_CASE_X_METADATA = {
-    title: 'How to Manage X (Twitter) Replies with AI | AI Reply Tool',
-    description: 'Learn how solo founders and creators use context-aware AI reply tools to scale their social media engagement without losing their authentic voice.',
-    keywords: 'how to reply on X with AI, AI reply tool, context-aware AI response, social media engagement AI',
-    ogTitle: 'How to Manage X (Twitter) Replies with AI | AI Reply Tool',
-    ogDescription: 'Learn how founders and creators use context-aware AI replies to scale engagement on X without sounding robotic.',
-    url: `https://aireplytool.com${USE_CASE_X_URL}`,
     image: 'https://aireplytool.com/icon.png',
 }
 
@@ -211,6 +200,7 @@ function App() {
     const [showCreditsModal, setShowCreditsModal] = useState(false)
     const [showProfileModal, setShowProfileModal] = useState(false)
     const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false)
+    const checkoutRequest = useRef(null)
     const [checkoutLoadingPlan, setCheckoutLoadingPlan] = useState('')
     const [checkoutError, setCheckoutError] = useState('')
     const [inviteStatus, setInviteStatus] = useState('')
@@ -275,11 +265,11 @@ function App() {
         }
     }, [])
 
-    const isUseCaseXPage = pathname === USE_CASE_X_PATH
+    const page = pageForPath(pathname)
 
     useEffect(() => {
-        applySeoMetadata(isUseCaseXPage ? USE_CASE_X_METADATA : ROOT_METADATA)
-    }, [isUseCaseXPage])
+        applySeoMetadata(page ? pageMetadata(page) : ROOT_METADATA)
+    }, [page])
 
     useEffect(() => {
         if (!showCreditsModal || !auth.isAuthenticated) {
@@ -493,6 +483,9 @@ function App() {
             return
         }
 
+        if (checkoutRequest.current) return
+        const request = Symbol('checkout')
+        checkoutRequest.current = request
         setCheckoutError('')
         setCheckoutLoadingPlan(planCode)
 
@@ -501,6 +494,7 @@ function App() {
                 plan_code: planCode,
             })
 
+            if (checkoutRequest.current !== request) return
             if (response?.checkout_url) {
                 window.location.assign(response.checkout_url)
                 return
@@ -508,12 +502,16 @@ function App() {
 
             setCheckoutError('Failed to create checkout URL.')
         } catch (error) {
+            if (checkoutRequest.current !== request) return
             if (error instanceof ApiError && error.status === 401) {
                 setShowLoginModal(true)
             }
             setCheckoutError(error.message)
         } finally {
-            setCheckoutLoadingPlan('')
+            if (checkoutRequest.current === request) {
+                checkoutRequest.current = null
+                setCheckoutLoadingPlan('')
+            }
         }
     }, [auth.isAuthenticated])
 
@@ -626,7 +624,7 @@ function App() {
         ? `https://aireplytool.com/?ref=${referralCode || auth.user.id.slice(0, 8)}`
         : ''
 
-    const globalError = checkoutError || auth.error || walletError
+    const globalError = auth.error || walletError
 
     return (
         <LazyMotion features={domAnimation}>
@@ -663,60 +661,54 @@ function App() {
 
                     <div className="min-h-screen relative">
                         <main className="pt-28 px-4 sm:px-6 lg:px-8 max-w-[1100px] mx-auto relative z-10">
-                            {isUseCaseXPage ? (
-                                <HowToManageXRepliesWithAI />
-                            ) : (
+                            {!isSupabaseConfigured && (
+                                <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 px-4 py-3 text-sm">
+                                    Reply generation is unavailable in this preview. You can still explore the settings and examples.
+                                </div>
+                            )}
+                            {!!globalError && (
+                                <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm">
+                                    {globalError}
+                                </div>
+                            )}
+                            {!!noticeMessage && (
+                                <div role="status" className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 px-4 py-3 text-sm">
+                                    {noticeMessage}
+                                </div>
+                            )}
+                            <div className="text-center mb-12">
+                                <span className="label-aurora mb-4 inline-block">AI Reply</span>
+                                <h1 className="heading-aurora text-4xl sm:text-5xl font-bold mb-5">
+                                    {page?.heading ?? HOMEPAGE_H1}
+                                </h1>
+                                <p className="mt-4 text-lg md:text-xl text-gray-600 max-w-2xl mx-auto">
+                                    {page?.description ?? HOMEPAGE_LEAD}
+                                </p>
+                            </div>
+                            {(!page || page.scene) && (
+                                <motion.div
+                                    initial={reducedMotion ? false : { opacity: 0, y: 40 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ delay: reducedMotion ? 0 : 0.25, type: 'spring', ...springs.smooth }}
+                                >
+                                    <Generator
+                                        page={page}
+                                        signedIn={auth.isAuthenticated}
+                                        onGenerate={handleGenerate}
+                                        results={generator.results}
+                                        isLoading={generator.isLoading}
+                                        optionCatalog={configOptions.catalog}
+                                        errorMessage={generator.error}
+                                        historyEntries={generator.historyEntries}
+                                    />
+                                </motion.div>
+                            )}
+                            {page ? <ReplyPage page={page} /> : (
                                 <>
-                                    {!isSupabaseConfigured && (
-                                        <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 px-4 py-3 text-sm">
-                                            Reply generation is unavailable in this preview. You can still explore the settings and examples.
-                                        </div>
-                                    )}
-
-                                    {!!globalError && (
-                                        <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm">
-                                            {globalError}
-                                        </div>
-                                    )}
-
-                                    {!!noticeMessage && (
-                                        <div role="status" className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 px-4 py-3 text-sm">
-                                            {noticeMessage}
-                                        </div>
-                                    )}
-
-                                    <div className="text-center mb-12">
-                                        <span className="label-aurora mb-4 inline-block">AI Reply</span>
-                                        <h1 className="heading-aurora text-4xl sm:text-5xl font-bold mb-5">
-                                            {HOMEPAGE_H1}
-                                        </h1>
-                                        <p className="mt-4 text-lg md:text-xl text-gray-600 max-w-2xl mx-auto">
-                                            {HOMEPAGE_LEAD}
-                                        </p>
-                                    </div>
-
-                                    <motion.div
-                                        initial={reducedMotion ? false : { opacity: 0, y: 40 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        transition={{ delay: reducedMotion ? 0 : 0.25, type: 'spring', ...springs.smooth }}
-                                    >
-                                        <Generator
-                                            signedIn={auth.isAuthenticated}
-                                            onGenerate={handleGenerate}
-                                            results={generator.results}
-                                            isLoading={generator.isLoading}
-                                            optionCatalog={configOptions.catalog}
-                                            errorMessage={generator.error}
-                                            historyEntries={generator.historyEntries}
-                                        />
-                                    </motion.div>
-
-                                    <HomepageArticle />
-
-                                    <Suspense fallback={<div className="h-96 flex items-center justify-center"><div className="w-8 h-8 rounded-full border-2 border-pink-500 border-t-transparent animate-spin"></div></div>}>
+                                    <Suspense fallback={null}>
                                         <ProductSections />
                                     </Suspense>
-
+                                    <RelatedTools />
                                     <FAQSection />
                                 </>
                             )}
@@ -732,6 +724,8 @@ function App() {
                                 <PricingModal
                                     isOpen={showPricingModal}
                                     onClose={() => {
+                                        checkoutRequest.current = null
+                                        setCheckoutLoadingPlan('')
                                         setShowPricingModal(false)
                                         setCheckoutError('')
                                     }}

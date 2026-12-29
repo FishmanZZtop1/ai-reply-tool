@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { pages, pageForPath } from './src/content/replyPages.js'
+import { renderPageHtml } from './scripts/render-reply-page.js'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -12,6 +15,31 @@ function prerenderHomepagePlugin() {
         name: 'prerender-homepage',
         configResolved(config) {
             storeUrl = config.env.VITE_CHROME_WEB_STORE_URL
+        },
+        configureServer(server) {
+            server.middlewares.use(async (req, res, next) => {
+                const page = pageForPath(req.url.split('?')[0])
+                if (!page) return next()
+                try {
+                    const shell = await server.transformIndexHtml('/index.html', readFileSync('index.html', 'utf8'))
+                    res.setHeader('Content-Type', 'text/html; charset=utf-8')
+                    res.end(renderPageHtml(shell, page))
+                } catch (error) {
+                    next(error)
+                }
+            })
+        },
+        generateBundle: {
+            order: 'post',
+            handler(_, bundle) {
+                const shell = bundle['index.html'].source
+                for (const page of pages) {
+                    this.emitFile({
+                        type: 'asset', fileName: page.path.slice(1) + 'index.html',
+                        source: renderPageHtml(shell, page),
+                    })
+                }
+            },
         },
         transformIndexHtml: {
             order: 'pre',

@@ -4,7 +4,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ReplyTheme } from '../ui/ReplyTheme.jsx'
-import HomepageArticle from '../components/HomepageArticle.jsx'
+import { pages, pageForPath } from './replyPages.js'
+import { renderPageHtml } from '../../scripts/render-reply-page.js'
 import ProductSections from '../components/ProductSections.jsx'
 import FAQSection from '../components/FAQSection.jsx'
 import PricingModal from '../components/modals/PricingModal.jsx'
@@ -55,7 +56,7 @@ describe('homepage prerender copy', () => {
 
     it('includes examples, options, billing and privacy facts in both React and static copy', () => {
         const react = renderToStaticMarkup(createElement(ReplyTheme, null,
-            createElement(HomepageArticle), createElement(ProductSections), createElement(FAQSection)))
+            createElement(ProductSections), createElement(FAQSection)))
         const live = extractVisibleBodyText(`<body>${react}</body>`)
         expect(HOW_TO.items).toHaveLength(3)
         expect(EXAMPLES.items).toHaveLength(5)
@@ -108,7 +109,17 @@ describe('homepage prerender copy', () => {
         const url = `https://aireplytool.com${USE_CASE_X_URL}`
         expect(USE_CASE_X_URL).toBe('/use-cases/how-to-manage-x-replies-with-ai/')
         expect(readFileSync('public/sitemap.xml', 'utf8')).toContain(`<loc>${url}</loc>`)
-        expect(readFileSync(`public${USE_CASE_X_URL}index.html`, 'utf8')).toContain(`rel="canonical" href="${url}"`)
+        expect(renderPageHtml(indexHtml, pageForPath(USE_CASE_X_URL))).toContain(`rel="canonical" href="${url}"`)
+    })
+
+    it.each(pages)('prerenders $heading including all example drafts and FAQs', page => {
+        const output = renderPageHtml(indexHtml, page)
+        expect(extractH1Texts(output)).toEqual([page.heading])
+        expect(pageForPath(page.path + 'index.html')).toBe(page)
+        expect(pageForPath(page.path.slice(0, -1))).toBe(page)
+        for (const pair of [...page.faq, ...page.replies]) {
+            for (const text of pair) expect(extractVisibleBodyText(output)).toContain(text)
+        }
     })
 
     it('counts only visible body text, not the title or a script', () => {
