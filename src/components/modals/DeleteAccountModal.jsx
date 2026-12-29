@@ -159,7 +159,7 @@ const DeleteAccountModal = memo(function DeleteAccountModal({
                                     disabled={!canDelete || loading}
                                     className="h-10 px-4 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
                                 >
-                                    {loading ? 'Deleting...' : 'Permanently Delete Account (永久注销账户)'}
+                                    {loading ? 'Deleting...' : 'Permanently Delete Account'}
                                 </button>
                             </div>
                         </form>

@@ -1,108 +1,174 @@
 import { countVisibleWords, extractVisibleBodyText } from './visibleText.js'
 
-export const HOMEPAGE_TITLE = 'AI Reply Tool | Paste a conversation, get an ai response you can send'
+export const HOMEPAGE_TITLE = 'AI Response Generator for Emails & Texts | AI Reply Tool'
+export const HOMEPAGE_DESCRIPTION = 'Paste a text or email into our AI response generator. Choose who sent it and the tone you want, then compare up to 5 drafts and copy the one you like.'
+export const HOMEPAGE_OG_DESCRIPTION = 'Turn emails, texts, and conversations into personalized replies with AI. Choose your tone and compare up to 5 drafts.'
+export const HOMEPAGE_TWITTER_DESCRIPTION = 'Generate personalized AI replies for emails, texts, and social media conversations.'
+export const HOMEPAGE_H1 = 'AI Response Generator'
+export const HOMEPAGE_LEAD = 'Paste any conversation and generate personalized replies for emails, text messages, and social media. Choose your tone, length, and style.'
+export const USE_CASE_X_URL = '/use-cases/how-to-manage-x-replies-with-ai/'
 
-export const HOMEPAGE_DESCRIPTION = 'Paste a conversation and get an ai response you can copy and send. AI Reply Tool drafts the reply from your message, notes, and tone choices.'
+export const HOW_TO = {
+    heading: 'How to Use Our AI Reply Generator',
+    items: [
+        {
+            title: 'Paste Your Message',
+            text: 'Paste the email, text, or conversation you want to answer. Include the earlier messages if they change what you need to say.',
+        },
+        {
+            title: 'Customize Your Reply',
+            text: 'Choose who sent the message, a reply style, and a length. Use Additional Notes for specifics, like a deadline you can meet.',
+        },
+        {
+            title: 'Generate and Copy',
+            text: 'Sign in to generate your drafts. Read through them, copy your favorite, and make any final edits in your email or chat app before you send it.',
+        },
+    ],
+}
 
-export const HOMEPAGE_H1 = 'Paste a conversation, get an ai response you can send'
+export const EXAMPLES = {
+    heading: 'AI Response Examples for Different Situations',
+    intro: 'These fictional messages and sample replies illustrate how changing the sender or tone can shape a draft. They were written for this guide.',
+    items: [
+        {
+            title: 'Professional Email Replies',
+            message: 'Can you send me the updated proposal by tomorrow morning?',
+            replies: [
+                { tone: 'Professional', sender: 'a client', text: 'Absolutely. I’ll finalize the proposal today and send it over by tomorrow morning.' },
+                { tone: 'Friendly', sender: 'a colleague', text: 'Sure thing! I’ll get everything ready and send it your way tomorrow morning.' },
+                { tone: 'Direct', sender: 'your manager', text: 'Yes, I’ll send it tomorrow morning.' },
+            ],
+        },
+        {
+            title: 'Customer Service Responses',
+            message: 'My order hasn’t arrived yet, and it’s already three days late.',
+            replies: [
+                { tone: 'Professional', sender: 'a client', text: 'I’m sorry your order is late. Could you share your order number so I can look into the delay?' },
+            ],
+        },
+        {
+            title: 'Friendly Text Messages',
+            message: 'Hey! Are you free this weekend? We should catch up.',
+            replies: [
+                { tone: 'Friendly', sender: 'a friend', text: 'Hey! I’d love to catch up 😊 How about grabbing coffee on Saturday afternoon?' },
+            ],
+        },
+        {
+            title: 'Dating App Replies',
+            message: 'What’s your idea of a perfect first date?',
+            replies: [
+                { tone: 'Friendly', sender: 'a stranger', text: 'Good coffee, a long walk, and a conversation that makes us forget to check the time. What about you?' },
+            ],
+        },
+        {
+            title: 'Social Media Replies',
+            message: 'This is really helpful! How did you get started?',
+            replies: [
+                { tone: 'Enthusiastic', sender: 'a stranger', text: 'Thanks! I started with a tiny weekend project and shared what I learned each week. Happy to point you to my first post!' },
+            ],
+            link: { href: USE_CASE_X_URL, label: 'How to manage X replies with AI' },
+        },
+    ],
+}
 
-export const HOMEPAGE_LEAD = 'AI Reply Tool writes an ai response from a conversation you paste. You copy that draft and send it yourself in email, a chat, or a social app. The tool does not sign in to those accounts, and it does not send the message for you.'
+export const CUSTOMIZATION = {
+    heading: 'Customize Your AI-Generated Replies',
+    items: [
+        { title: 'Choose Your Tone', text: 'Use Professional for a client update, Friendly for a catch-up, or Direct when a quick yes or no will do. You can also describe your own style.' },
+        { title: 'Adjust Reply Length', text: 'Choose Shorter to confirm a time in one line. Try Longer when you need to explain a change of plans and suggest a new date.' },
+        { title: 'Match the Relationship', text: 'Tell the generator who wrote to you. A request for more time might call for a clear deadline with your manager and a casual check-in with a friend.' },
+        { title: 'Generate Multiple Replies', text: 'Set Variations to 1, 3, or 5. Compare different ways to say the same thing for the same 100 credits per generation.' },
+    ],
+}
 
-export const HOMEPAGE_SECTIONS = [
-    {
-        kind: 'p',
-        text: 'The generator form on this homepage needs JavaScript. This explanation does not. When the form is available, you paste the conversation, choose how the reply should sound, and generate. When the form is not available, the inputs and outputs below are the same product, described in the page itself.',
-    },
-    {
-        kind: 'h2',
-        text: 'What you provide',
-    },
-    {
-        kind: 'p',
-        text: 'The field labeled Message You\'re Replying To is the conversation you want to answer. Paste or type the email, direct message, public reply, support note, or other text you received. The field accepts up to 6000 characters. Additional Notes is optional and accepts up to 1200 characters. Notes carry your intent, such as a polite decline, a thank-you, or an apology. They guide the draft. They are not a second message for the tool to answer. You must put text in the message, the notes, or both. If both are empty, generation does not run.',
-    },
-    {
-        kind: 'h2',
-        text: 'Choices that change the draft',
-    },
-    {
-        kind: 'p',
-        text: 'Reply Scene is a set of choices: Opening Line, Work Email, Social Chat, Family, Customer Service, Dating, and Job Interview. You can clear a selected choice, or type a custom scene when none of those fit. Who Sent This is the role of the person who wrote the pasted message: Boss or Manager, Colleague, Friend, Family, Partner, Client, or Stranger, or a custom role. Reply Style is Professional, Friendly, Humorous, Direct, Subtle, or Enthusiastic, or a custom style. Length is Shorter or Longer. The form starts on Shorter. Variations is 1, 3, or 5. The form starts on 3. Use Emoji is a switch, and it starts on. These choices travel with the text you pasted. They stay on this one form. They do not open a different product for each situation.',
-    },
-    {
-        kind: 'h2',
-        text: 'What you get back',
-    },
-    {
-        kind: 'p',
-        text: 'One request returns the number of drafts you selected. Each draft is written as a message from you to the person who sent the original text. The generator is instructed to write that sendable message, not advice about what you might say, and not a note from an assistant to you. On the page, one draft is shown at a time. A copy control puts that draft on your clipboard. When you asked for more than one draft, previous and next controls move between them, and a counter shows which draft you are reading, such as 1 / 3. You then paste the draft into the app where the conversation actually lives and send it yourself.',
-    },
-    {
-        kind: 'p',
-        text: 'This browser keeps a local history of up to 50 recent generations. Each entry stores the drafts and a title taken from the message you pasted. That history stays on the device. It is not a public review, and this page does not turn it into a rating or a testimonial.',
-    },
-    {
-        kind: 'p',
-        text: 'The language of the draft follows the message you pasted. If the message is empty, it follows the notes. The server looks at the characters and can treat the text as Japanese, Korean, Chinese, Russian, Arabic, Hindi, or English. The model is told to write in that language and not to mix languages unless the text you pasted already mixes them. Blank text is treated as English. The homepage sends language as automatic. You do not pick a language from a separate menu.',
-    },
-    {
-        kind: 'h2',
-        text: 'Sign-in and credits',
-    },
-    {
-        kind: 'p',
-        text: 'Generation requires a signed-in account. If you are signed out, the login window opens. The form can keep the current draft in this browser for one hour and generate it after you sign in, when the account has enough credits. Sign-in is an email code, or Google, GitHub, or X when that button is enabled. A new account receives 500 permanent credits one time. An account that already received that bonus does not receive it again. Each generation costs 100 credits. If the balance is below 100, the pricing window opens instead of generating.',
-    },
-    {
-        kind: 'p',
-        text: 'Timed credits, when a plan includes them, are spent before permanent credits. Timed credits reset each day and do not roll over. An invite code adds 200 permanent credits to the person who shared the code. You cannot redeem your own code, and an account can redeem one invite code.',
-    },
-    {
-        kind: 'h2',
-        text: 'Plans shown in the product',
-    },
-    {
-        kind: 'p',
-        text: 'The pricing window lists three paid options next to the free starting balance. The 2000 Credits Welcome Pack is a one-time purchase at $2.99. That screen describes the pack as 1500 credits plus a 500 credit bonus, permanent credits that do not expire, purchases you can stack, and a 10 percent coupon after use. Pro Membership is $29.90 when it renews automatically, and the screen says that renewal can be canceled. A one-month Pro pass with no renewal is $39.90. Both Pro options are described as 2000 timed credits per day that reset daily. Lifetime Pro is $188 and is described as 5000 timed credits per day on the same daily reset, plus priority support and access to new features. A free account does not receive a daily timed allowance. Its starting balance is the one-time 500 permanent credits. Checkout leaves this site for the payment page and returns through the existing payment flow.',
-    },
-    {
-        kind: 'h2',
-        text: 'What the service keeps',
-    },
-    {
-        kind: 'p',
-        text: 'The pasted message is not saved as the original text in the generation record. That record stores a hash of the message, the character count, the number of variations, the detected language, the model name, and the status. The drafts come back to the browser so you can read and copy them. A copy of those drafts is also stored with the credit charge, so a finished request can be returned again if the same request is repeated. Separately, this browser keeps the local history described above. Read a draft before you send it. The draft is only as specific as the conversation and the notes you provided.',
-    },
-    {
-        kind: 'h2',
-        text: 'One pass through the form',
-    },
-    {
-        kind: 'p',
-        text: 'Copy the conversation you need to answer. Paste it into Message You\'re Replying To. Add notes when the draft needs a specific intent, such as declining, thanking someone, or apologizing. Choose the scene, who sent the message, and the style. Choose shorter or longer, choose 1, 3, or 5 drafts, and decide whether emoji belongs in the reply. Sign in if you need to. Generate. Read the drafts. Copy the one you will send. The ai response is that draft. Sending it is still your action, in your own mail, chat, or social app.',
-    },
-    {
-        kind: 'p',
-        text: 'Work email, customer support, and social replies are choices on this same form. The homepage also names other situations the form is aimed at, including family messages, dating, job applications, academic writing, and business proposals. Those labels change the instructions for the draft. They are not separate tools, and this page does not split them into their own sections. A separate article already on the site describes using the tool for replies on X.',
-    },
-    {
-        kind: 'h2',
-        text: 'Limits that are built in',
-    },
-    {
-        kind: 'p',
-        text: 'The message stops at 6000 characters and the notes stop at 1200. At least one of those fields has to contain text. A request costs 100 credits. The Generate control stays off while a request is already running, and it stays off when both text fields are empty. There is no separate mobile app, browser extension, or inbox plugin in this product. You use the website. Questions can go to hello@aireplytool.com.',
-    },
-    {
-        kind: 'links',
-        items: [
-            { href: '/use-cases/how-to-manage-x-replies-with-ai', label: 'How to manage X replies with AI' },
-            { href: '/privacy-policy.html', label: 'Privacy Policy' },
-            { href: '/terms-of-service.html', label: 'Terms of Service' },
-            { href: '/cookie-policy.html', label: 'Cookie Policy' },
-        ],
-    },
-]
+export const BENEFITS = {
+    heading: 'Why Choose AI Reply Tool?',
+    items: [
+        { title: 'Context-Aware Replies', text: 'Paste a whole exchange so your reply can address the question that started the thread as well as the latest message.' },
+        { title: 'Flexible Writing Styles', text: 'Pick a scene like Work Email or Customer Service. Add a note such as “Apologize for the delay and offer a call on Friday.”' },
+        { title: 'Multiple Drafts to Choose From', text: 'Use the arrows to move between drafts without losing the previous one. Open History in the generator to revisit an earlier reply on this device.' },
+        { title: 'You’re Always in Control', text: 'Check names, dates, and promises before you paste the draft into your conversation. You decide what to send and when.' },
+    ],
+}
+
+export const EXTENSION = {
+    heading: 'AI Reply Tool for Chrome',
+    text: 'Draft replies in Gmail, Outlook on the web, LinkedIn, WhatsApp Web, and Slack in your browser. Review the draft, insert it into the conversation, and send it yourself.',
+    pending: 'Chrome Web Store listing coming soon',
+    action: 'View in Chrome Web Store',
+}
+
+export function chromeStoreUrl(value) {
+    if (!value) return null
+    try {
+        const url = new URL(value)
+        if (url.origin !== 'https://chromewebstore.google.com' || url.username || url.password) return null
+        if (!/^\/detail\/(?:[^/]+\/)?[a-p]{32}\/?$/.test(url.pathname)) return null
+        return url.origin + url.pathname
+    } catch {
+        return null
+    }
+}
+
+export const CHECKOUT_TAX_NOTICE = 'Applicable taxes are added at checkout.'
+
+export const FAQ = {
+    heading: 'Frequently Asked Questions',
+    items: [
+        {
+            title: 'What is an AI response generator?',
+            text: 'An AI response generator helps you write an answer to a message you’ve received. AI Reply Tool gives you a draft you can review and copy into an email, text, or social media conversation.',
+        },
+        {
+            title: 'How does the AI reply generator work?',
+            text: 'It uses the message or notes you enter together with your settings. Paste up to 6,000 characters of conversation and add up to 1,200 characters of notes. Fill in at least one of those fields to generate a reply.',
+        },
+        {
+            title: 'Is AI Reply Tool free to use?',
+            text: 'New users get 500 free credits once. That covers 5 free generations at 100 credits each. Asking for five drafts in one generation still costs 100 credits. The starting credits don’t expire or renew each day.',
+        },
+        {
+            title: 'What happens when I run out of credits?',
+            text: `The Welcome Pack adds 2,000 permanent credits for $2.99. Pro includes 2,000 credits a day for $29.90 a month with automatic renewal or $39.90 for one month without renewal. Lifetime Pro costs $188 and includes 5,000 credits a day. Daily credits are used first and reset each day without rolling over. ${CHECKOUT_TAX_NOTICE}`,
+            link: { href: '#extension-pricing', label: 'View plans and pricing' },
+        },
+        {
+            title: 'Can AI help me write professional email replies?',
+            text: 'Yes. Choose Work Email and the Professional style, then select a sender such as Client or Colleague. Add the details you need to confirm, such as a delivery date or a meeting time.',
+        },
+        {
+            title: 'Can I use it to reply to text messages?',
+            text: 'Yes. Try Social Chat for a quick message to a friend or Family for a family group chat. Turn off the emoji switch if you prefer plain text.',
+        },
+        {
+            title: 'Can I customize the tone of my AI response?',
+            text: 'Choose Professional, Friendly, Humorous, Direct, Subtle, or Enthusiastic under Reply Style. For a more specific tone, enter your own description, such as “warm but firm.”',
+        },
+        {
+            title: 'Can I generate multiple replies at once?',
+            text: 'Yes. Choose 1, 3, or 5 drafts under Variations. The tool shows one draft at a time. Move between them with the arrows, then copy the one you want to use.',
+        },
+        {
+            title: 'Does AI Reply Tool automatically send messages?',
+            text: 'No. The generator writes drafts. Copy the text into your email or chat, check it, and press send yourself.',
+        },
+        {
+            title: 'Do I need an account to generate replies?',
+            text: 'Yes. You can read the examples without an account. If you choose to generate while signed out, this browser can keep your input for up to an hour and generate automatically after sign-in if you have enough credits.',
+        },
+        {
+            title: 'How is my conversation data handled?',
+            text: 'Our AI provider processes the text you submit to generate replies. This browser can store up to 50 recent generations, including the original message and drafts. The server also keeps a copy of the generated drafts with the credit transaction. Remove sensitive details before you paste a conversation.',
+            link: { href: '/privacy-policy.html', label: 'Privacy Policy' },
+        },
+    ],
+}
+
+export const FINAL_CTA = {
+    heading: 'Ready to Write Your Next Reply?',
+    text: 'Turn your next email, text, or conversation into a personalized response with AI.',
+    action: 'Generate Your Reply',
+}
 
 function escapeHtml(value) {
     return String(value)
@@ -112,33 +178,48 @@ function escapeHtml(value) {
         .replace(/"/g, '&quot;')
 }
 
-function renderSectionHtml(section) {
-    switch (section.kind) {
-        case 'h2':
-            return `<h2>${escapeHtml(section.text)}</h2>`
-        case 'p':
-            return `<p>${escapeHtml(section.text)}</p>`
-        case 'ul':
-            return `<ul>${section.items.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`
-        case 'links':
-            return `<ul>${section.items.map((item) => (
-                `<li><a href="${escapeHtml(item.href)}">${escapeHtml(item.label)}</a></li>`
-            )).join('')}</ul>`
-        default: {
-            const unknownKind = section.kind
-            throw new Error(`Unknown homepage section: ${unknownKind}`)
-        }
-    }
+function renderLink(link) {
+    return link ? ` <a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a>` : ''
 }
 
-export function renderPrerenderedHomeHtml() {
-    const sections = HOMEPAGE_SECTIONS.map((section) => renderSectionHtml(section)).join('')
+function renderItems(section) {
+    return `<h2>${escapeHtml(section.heading)}</h2>` + section.items.map(({ title, text, link }) =>
+        `<h3>${escapeHtml(title)}</h3><p>${escapeHtml(text)}${renderLink(link)}</p>`
+    ).join('')
+}
+
+function renderExample({ title, message, replies, link }) {
+    return [
+        `<h3>${escapeHtml(title)}</h3>`,
+        `<p><strong>Received message</strong> ${escapeHtml(message)}</p>`,
+        ...replies.map(({ tone, sender, text }) =>
+            `<p><strong>${escapeHtml(tone)} reply to ${escapeHtml(sender)}</strong> ${escapeHtml(text)}</p>`),
+        renderLink(link),
+    ].join('')
+}
+
+export function renderPrerenderedHomeHtml(storeUrl) {
+    const listing = chromeStoreUrl(storeUrl)
     return [
         '<article id="prerendered-home">',
         '<p><a href="/">AI Reply Tool</a></p>',
         `<h1>${escapeHtml(HOMEPAGE_H1)}</h1>`,
         `<p>${escapeHtml(HOMEPAGE_LEAD)}</p>`,
-        sections,
+        '<p id="generator">Enable JavaScript to generate a reply. You can read the examples and instructions below without it.</p>',
+        renderItems(HOW_TO),
+        `<h2>${escapeHtml(EXAMPLES.heading)}</h2><p>${escapeHtml(EXAMPLES.intro)}</p>`,
+        ...EXAMPLES.items.map(renderExample),
+        renderItems(CUSTOMIZATION),
+        renderItems(BENEFITS),
+        `<h2>${escapeHtml(EXTENSION.heading)}</h2><p>${escapeHtml(EXTENSION.text)}</p>`,
+        listing
+            ? `<a href="${escapeHtml(listing)}" target="_blank" rel="noopener noreferrer">${EXTENSION.action}</a>`
+            : `<p>${EXTENSION.pending}</p>`,
+        renderItems(FAQ),
+        '<p id="extension-pricing">Enable JavaScript to open the pricing options.</p>',
+        `<h2>${escapeHtml(FINAL_CTA.heading)}</h2><p>${escapeHtml(FINAL_CTA.text)}</p>`,
+        renderLink({ href: '#generator', label: FINAL_CTA.action }),
+        '<footer><a href="/terms-of-service.html">Terms of Service</a> · <a href="/cookie-policy.html">Cookie Policy</a></footer>',
         '</article>',
     ].join('')
 }

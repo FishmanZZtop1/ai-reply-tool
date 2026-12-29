@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, apiGet, apiPost } from '../lib/apiClient'
 import { buildGenerationPrompt } from '../features/generation/promptCompiler'
 import { validateGenerationInput } from '../features/generation/schema'
@@ -6,19 +6,11 @@ import { validateGenerationInput } from '../features/generation/schema'
 const GENERATION_TIMEOUT_MS = 25000
 const STATUS_POLL_INTERVAL_MS = 1800
 const STATUS_POLL_ATTEMPTS = 16
-const MAX_REGENERATE_ATTEMPTS = 1
 const HISTORY_STORAGE_KEY = 'ai_reply_history_entries_v1'
 const HISTORY_LIMIT = 50
 
 function createIdempotencyKey() {
-    const timestamp = Date.now().toString(36)
-
-    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-        return `gen_${timestamp}_${crypto.randomUUID()}`
-    }
-
-    const randomPart = Math.random().toString(36).slice(2, 12)
-    return `gen_${timestamp}_${randomPart}`
+    return crypto.randomUUID()
 }
 
 function sleep(ms) {
@@ -129,11 +121,12 @@ function mapReplies(payload) {
     }))
 }
 
-async function pollGenerationStatus(idempotencyKey) {
+async function pollGenerationStatus(idempotencyKey, expectedUserId) {
     for (let attempt = 0; attempt < STATUS_POLL_ATTEMPTS; attempt += 1) {
         try {
             const statusPayload = await apiGet('generation-status', {
                 timeoutMs: 10000,
+                expectedUserId,
                 queryParams: {
                     idempotency_key: idempotencyKey,
                 },
@@ -154,22 +147,46 @@ async function pollGenerationStatus(idempotencyKey) {
             }
         }
 
-        await sleep(STATUS_POLL_INTERVAL_MS)
+        if (attempt + 1 < STATUS_POLL_ATTEMPTS) await sleep(STATUS_POLL_INTERVAL_MS)
     }
 
     return { status: 'pending', payload: null }
 }
 
-async function requestGeneration(payload, idempotencyKey) {
-    return apiPost('generate-reply', {
-        ...payload,
-        idempotency_key: idempotencyKey,
-    }, {
-        timeoutMs: GENERATION_TIMEOUT_MS,
+function buildRequest(config) {
+    return buildGenerationPrompt({
+        message: config.message,
+        notes: config.notes,
+        options: {
+            scene: config.scene,
+            role: config.role,
+            style: config.style === 'custom'
+                ? String(config.styleCustom || '').trim()
+                : config.style,
+            length: config.length,
+            emoji: config.emoji,
+            sceneCustom: config.sceneCustom,
+            roleCustom: config.roleCustom,
+        },
+        variations: config.variations,
+        language: 'auto',
     })
 }
 
-export function useGenerator({ onSuccess }) {
+function requestIdentity(userId, request) {
+    return JSON.stringify([userId, request])
+}
+
+export function useGenerator({ onSuccess, userId }) {
+    const pending = useRef(new Map())
+    const active = useRef(false)
+    const currentUser = useRef(userId)
+    useEffect(() => { currentUser.current = userId }, [userId])
+    const isPending = useCallback(config => {
+        const { request } = buildRequest(config)
+        return pending.current.has(requestIdentity(userId, request))
+    }, [userId])
+
     const [results, setResults] = useState([])
     const [historyEntries, setHistoryEntries] = useState(() => loadHistoryEntries())
     const [isLoading, setIsLoading] = useState(false)
@@ -214,131 +231,64 @@ export function useGenerator({ onSuccess }) {
     }, [onSuccess])
 
     const generateReplies = useCallback(async (config) => {
-        const { request, systemInstruction, userPrompt } = buildGenerationPrompt({
-            message: config.message,
-            notes: config.notes,
-            options: {
-                scene: config.scene,
-                role: config.role,
-                style: config.style === 'custom'
-                    ? String(config.styleCustom || '').trim()
-                    : config.style,
-                length: config.length,
-                emoji: config.emoji,
-                sceneCustom: config.sceneCustom,
-                roleCustom: config.roleCustom,
-            },
-            variations: config.variations,
-            language: 'auto',
-        })
-
+        if (active.current) return null
+        const { request, systemInstruction, userPrompt } = buildRequest(config)
         const validation = validateGenerationInput(request)
         if (!validation.ok) {
             setError(validation.reason)
             return null
         }
 
+        const identity = requestIdentity(userId, request)
+        const previousKey = pending.current.get(identity)
+        const key = previousKey ?? createIdempotencyKey()
+        active.current = true
         setIsLoading(true)
         setError('')
 
-        const generationPayload = {
-            ...request,
-            systemInstruction,
-            userPrompt,
-        }
-
         try {
-            let regenerateAttempt = 0
-
-            while (regenerateAttempt <= MAX_REGENERATE_ATTEMPTS) {
-                const idempotencyKey = createIdempotencyKey()
-
+            let result
+            if (!previousKey) {
                 try {
-                    const immediate = await requestGeneration(generationPayload, idempotencyKey)
-
-                    if (immediate?.status === 'running') {
-                        const polled = await pollGenerationStatus(idempotencyKey)
-                        if (polled.status === 'success') {
-                            return commitGenerationSuccess(polled.payload, request.message)
-                        }
-
-                        if (polled.status === 'failed') {
-                            if (regenerateAttempt < MAX_REGENERATE_ATTEMPTS) {
-                                regenerateAttempt += 1
-                                continue
-                            }
-
-                            throw new ApiError(
-                                polled.payload?.error || 'Generation failed.',
-                                {
-                                    status: 502,
-                                    code: polled.payload?.code || 'generation_failed',
-                                    details: polled.payload,
-                                },
-                            )
-                        }
-
-                        if (regenerateAttempt < MAX_REGENERATE_ATTEMPTS) {
-                            regenerateAttempt += 1
-                            continue
-                        }
-
-                        throw new ApiError('Generation timed out. Please regenerate.', {
-                            status: 408,
-                            code: 'generation_timeout_pending',
-                        })
-                    }
-
-                    return commitGenerationSuccess(immediate, request.message)
-                } catch (requestError) {
-                    const isTimeout = requestError instanceof ApiError && requestError.code === 'request_timeout'
-
-                    if (!isTimeout) {
-                        throw requestError
-                    }
-
-                    const polled = await pollGenerationStatus(idempotencyKey)
-
-                    if (polled.status === 'success') {
-                        return commitGenerationSuccess(polled.payload, request.message)
-                    }
-
-                    if (polled.status === 'failed' && regenerateAttempt < MAX_REGENERATE_ATTEMPTS) {
-                        regenerateAttempt += 1
-                        continue
-                    }
-
-                    if (polled.status === 'pending' && regenerateAttempt < MAX_REGENERATE_ATTEMPTS) {
-                        regenerateAttempt += 1
-                        continue
-                    }
-
-                    if (polled.status === 'failed') {
-                        throw new ApiError(
-                            polled.payload?.error || 'Generation failed.',
-                            {
-                                status: 502,
-                                code: polled.payload?.code || 'generation_failed',
-                                details: polled.payload,
-                            },
-                        )
-                    }
-
-                    throw requestError
+                    result = await apiPost('generate-reply', {
+                        ...request, systemInstruction, userPrompt, idempotency_key: key,
+                    }, { timeoutMs: GENERATION_TIMEOUT_MS, expectedUserId: userId })
+                } catch (error) {
+                    // The server may have received the POST even if the response was lost.
+                    if (!['request_timeout', 'network_error'].includes(error.code)
+                        && !(error.status >= 500 && error.code === 'request_failed')) throw error
                 }
             }
 
-            throw new ApiError('Generation failed. Please retry.', {
-                status: 500,
-                code: 'generation_failed',
-            })
-        } catch (requestError) {
-            setError(requestError.message)
+            if (!result || result.status === 'running') {
+                pending.current.set(identity, key)
+                const polled = await pollGenerationStatus(key, userId)
+                if (polled.status === 'pending') {
+                    throw new ApiError('Your reply may still be processing. Generate again with the same input to check this request.', {
+                        status: 408, code: 'generation_timeout_pending',
+                    })
+                }
+                result = polled.payload
+            }
+            if (currentUser.current !== userId) {
+                pending.current.set(identity, key)
+                return null
+            }
+            pending.current.delete(identity)
+            if (result.status === 'failed' || !result.replies?.length) {
+                throw new ApiError(result.error || 'Generation failed. Please try again.', {
+                    status: 502, code: result.code || 'generation_failed',
+                })
+            }
+            return await commitGenerationSuccess(result, request.message)
+        } catch (error) {
+            if (currentUser.current === userId) setError(error.message)
             return null
         } finally {
+            active.current = false
             setIsLoading(false)
         }
-    }, [commitGenerationSuccess])
+    }, [commitGenerationSuccess, userId])
 
     return useMemo(() => ({
         results,
@@ -347,5 +297,6 @@ export function useGenerator({ onSuccess }) {
         error,
         clearResults,
         generateReplies,
-    }), [clearResults, error, generateReplies, historyEntries, isLoading, results])
+        isPending,
+    }), [clearResults, error, generateReplies, historyEntries, isLoading, isPending, results])
 }

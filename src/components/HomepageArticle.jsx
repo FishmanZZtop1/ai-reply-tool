@@ -1,50 +1,57 @@
-import { HOMEPAGE_SECTIONS } from '../content/homepageCopy'
+import { Anchor } from '@mantine/core'
+import { ClipboardPaste, CopyCheck, SlidersHorizontal } from 'lucide-react'
+import { EXAMPLES, HOW_TO } from '../content/homepageCopy'
+import './homepage.css'
 
-function renderSection(section, index) {
-    switch (section.kind) {
-        case 'h2':
-            return (
-                <h2 key={index} className="text-2xl sm:text-3xl font-bold text-gray-900 pt-8">
-                    {section.text}
-                </h2>
-            )
-        case 'p':
-            return (
-                <p key={index} className="text-base sm:text-lg leading-relaxed text-gray-600">
-                    {section.text}
-                </p>
-            )
-        case 'ul':
-            return (
-                <ul key={index} className="list-disc pl-6 space-y-2 text-base sm:text-lg leading-relaxed text-gray-600">
-                    {section.items.map((item) => (
-                        <li key={item}>{item}</li>
-                    ))}
-                </ul>
-            )
-        case 'links':
-            return (
-                <ul key={index} className="list-disc pl-6 space-y-2 text-base sm:text-lg leading-relaxed">
-                    {section.items.map((item) => (
-                        <li key={item.href}>
-                            <a href={item.href} className="text-pink-600 font-medium hover:underline">
-                                {item.label}
-                            </a>
-                        </li>
-                    ))}
-                </ul>
-            )
-        default: {
-            const unknownKind = section.kind
-            throw new Error(`Unknown homepage section: ${unknownKind}`)
-        }
-    }
+const steps = [ClipboardPaste, SlidersHorizontal, CopyCheck]
+
+function Example({ example }) {
+    const { title, message, replies, link } = example
+    return (
+        <article className="reply-example">
+            <h3>{title}</h3>
+            <div className="example-message">
+                <strong>Received message</strong>
+                <p>{message}</p>
+            </div>
+            <div className="example-replies">
+                {replies.map(({ tone, sender, text }) => (
+                    <div className="example-reply" key={tone}>
+                        <strong>{tone} reply <span>to {sender}</span></strong>
+                        <p>{text}</p>
+                    </div>
+                ))}
+            </div>
+            {link && <Anchor href={link.href}>{link.label}</Anchor>}
+        </article>
+    )
 }
 
 export default function HomepageArticle() {
     return (
-        <section className="homepage-article mt-24 max-w-3xl mx-auto px-4 pb-8 text-gray-700 space-y-5" aria-label="How AI Reply Tool works">
-            {HOMEPAGE_SECTIONS.map((section, index) => renderSection(section, index))}
-        </section>
+        <>
+            <section className="reply-guide" aria-labelledby="how-to-reply">
+                <h2 id="how-to-reply">{HOW_TO.heading}</h2>
+                <ol className="reply-steps">
+                    {HOW_TO.items.map(({ title, text }, index) => {
+                        const Icon = steps[index]
+                        return (
+                            <li key={title}>
+                                <Icon size={24} aria-hidden="true" />
+                                <h3>{title}</h3>
+                                <p>{text}</p>
+                            </li>
+                        )
+                    })}
+                </ol>
+            </section>
+            <section className="reply-guide" aria-labelledby="reply-examples">
+                <h2 id="reply-examples">{EXAMPLES.heading}</h2>
+                <p className="reply-examples-intro">{EXAMPLES.intro}</p>
+                <div className="reply-examples">
+                    {EXAMPLES.items.map(example => <Example key={example.title} example={example} />)}
+                </div>
+            </section>
+        </>
     )
 }

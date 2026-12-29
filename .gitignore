@@ -35,3 +35,8 @@ _backup/
 
 # supabase local state
 supabase/.temp/
+
+.gate-passed.*.json
+plans/filtered-context.md
+output/playwright/
+extension-dist/

@@ -174,6 +174,8 @@ async function upsertSubscription(
     .select('id')
     .eq('user_id', userId)
     .eq('plan_code', planCode)
+    .is('external_subscription_id', null)
+    .is('lemon_subscription_id', null)
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle()
@@ -240,7 +242,7 @@ Deno.serve(async (request) => {
     const eventRateKey = `creem_event:${eventId}`
     const { data: insertedEventRows, error: eventPersistError } = await admin
       .from('request_limits')
-      .insert({
+      .upsert({
         rate_key: eventRateKey,
         window_started_at: new Date().toISOString(),
         request_count: 1,
@@ -366,6 +368,8 @@ Deno.serve(async (request) => {
         })
         .eq('user_id', userId)
         .eq('plan_code', plan.plan_code)
+        .is('external_subscription_id', null)
+        .is('lemon_subscription_id', null)
 
       await admin
         .from('wallets')

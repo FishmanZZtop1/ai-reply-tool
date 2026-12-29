@@ -155,20 +155,25 @@ Deno.serve(async (request) => {
     }
 
     if (eventRow.status !== 'success') {
-      const { data: refundRow } = await findGenerationRefundLedger(admin, user.id, requestId)
+      const { data: refundRow, error: refundError } = await findGenerationRefundLedger(admin, user.id, requestId)
+      if (refundError) return errorResponse('Could not check the refund status.', 500, 'db_error')
       const refundMetadata = asObject(refundRow?.metadata)
+      const code = String(refundMetadata.error_code || eventRow.status || 'generation_failed')
 
       return jsonResponse({
         request_id: requestId,
         idempotency_key: idempotencyKey || null,
         status: 'failed',
-        code: String(refundMetadata.error_code || eventRow.status || 'generation_failed'),
-        error: String(refundMetadata.error_message || 'Generation failed.'),
+        code,
+        error: code === 'model_error' || eventRow.status === 'model_error'
+          ? 'The reply service is temporarily unavailable. Please try again in a few minutes.'
+          : String(refundMetadata.error_message || 'Generation failed.'),
         refund_applied: Boolean(refundRow?.id),
       })
     }
 
-    const { data: chargeRow } = await findGenerationChargeLedger(admin, user.id, requestId)
+    const { data: chargeRow, error: chargeError } = await findGenerationChargeLedger(admin, user.id, requestId)
+    if (chargeError) return errorResponse('Could not check the saved reply.', 500, 'db_error')
     const chargeMetadata = asObject(chargeRow?.metadata)
     const replies = parseReplies(chargeMetadata.replies)
 
@@ -176,7 +181,9 @@ Deno.serve(async (request) => {
       return jsonResponse({
         request_id: requestId,
         idempotency_key: idempotencyKey || null,
-        status: 'running',
+        status: 'failed',
+        code: 'generation_result_unavailable',
+        error: 'This completed reply cannot be retrieved. No additional credits were charged for this status check.',
       })
     }
 

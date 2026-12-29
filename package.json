@@ -8,12 +8,19 @@
     "build": "vite build && node scripts/verify-homepage-html.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "gate:jev-fit": "node scripts/jev-fit-audit.ts",
+    "gate:ui": "node scripts/preflight-gate.ts --stage=ui",
+    "gate:eng": "node scripts/preflight-gate.ts --stage=eng",
+    "filter:context": "node scripts/context-filter.ts",
+    "build:extension": "node scripts/build-extension.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.57.4",
+    "@mantine/core": "9.9.2",
+    "@mantine/hooks": "9.9.2",
     "@react-three/drei": "^10.0.0",
     "@react-three/fiber": "^9.0.0",
+    "@supabase/supabase-js": "^2.57.4",
     "framer-motion": "^12.26.2",
     "lucide-react": "^0.562.0",
     "react": "^19.0.0",

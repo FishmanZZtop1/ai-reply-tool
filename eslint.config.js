@@ -6,7 +6,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 
 export default [
     {
-        ignores: ['dist/**', 'node_modules/**', 'supabase/**', '_backup/**'],
+        ignores: ['dist/**', 'extension-dist/**', 'node_modules/**', 'supabase/**', '_backup/**'],
     },
     {
         files: ['**/*.{js,jsx}'],

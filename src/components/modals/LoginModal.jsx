@@ -5,6 +5,7 @@
 import { memo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { modalBackdrop, modalContent, springs, staggerItem } from '../../motion/config'
+import { useDialogFocus } from './useDialogFocus'
 
 const LoginModal = memo(function LoginModal({
     isOpen,
@@ -15,6 +16,7 @@ const LoginModal = memo(function LoginModal({
     errorMessage,
     oauthProviders,
 }) {
+    const dialog = useDialogFocus(isOpen, onClose)
     const [email, setEmail] = useState('')
     const [otpCode, setOtpCode] = useState('')
     const [emailStatus, setEmailStatus] = useState('idle')
@@ -114,7 +116,7 @@ const LoginModal = memo(function LoginModal({
     return (
         <AnimatePresence>
             {isOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                <div className="fixed inset-0 z-[1200] flex items-center justify-center p-4">
                     <motion.div
                         className="absolute inset-0 bg-black/30"
                         style={{ backdropFilter: 'blur(8px)' }}
@@ -126,7 +128,10 @@ const LoginModal = memo(function LoginModal({
                     />
 
                     <motion.div
-                        className="relative w-full max-w-md rounded-3xl p-8"
+                        {...dialog}
+                        aria-labelledby="login-dialog-title"
+                        aria-describedby="login-dialog-description"
+                        className="relative w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-3xl p-8"
                         style={{
                             background: 'linear-gradient(135deg, rgba(255,255,255,0.98) 0%, rgba(255,255,255,0.95) 100%)',
                             boxShadow: '0 25px 80px rgba(0,0,0,0.15)',
@@ -157,8 +162,8 @@ const LoginModal = memo(function LoginModal({
                             transition={{ delay: 0.1, type: 'spring', ...springs.smooth }}
                         >
                             <img src="/logo-text.svg" alt="AI Reply" className="h-12 w-auto mx-auto mb-4" />
-                            <h2 className="text-2xl font-bold text-gray-900 mb-2">Welcome!</h2>
-                            <p className="text-gray-500 text-sm">
+                            <h2 id="login-dialog-title" className="text-2xl font-bold text-gray-900 mb-2">Welcome!</h2>
+                            <p id="login-dialog-description" className="text-gray-500 text-sm">
                                 Sign in to continue with AI Reply
                             </p>
                         </motion.div>
@@ -234,6 +239,7 @@ const LoginModal = memo(function LoginModal({
                         <form className="space-y-3" onSubmit={handleSendMagicLink}>
                             <input
                                 type="email"
+                                aria-label="Email address"
                                 value={email}
                                 onChange={(event) => setEmail(event.target.value)}
                                 placeholder="name@company.com"
@@ -254,6 +260,7 @@ const LoginModal = memo(function LoginModal({
                                 <input
                                     type="text"
                                     inputMode="numeric"
+                                    aria-label="Email verification code"
                                     value={otpCode}
                                     onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, '').slice(0, 8))}
                                     placeholder="Enter 6-8 digit email code"

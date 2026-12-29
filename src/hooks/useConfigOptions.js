@@ -1,21 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiGet } from '../lib/apiClient'
 
-const requiredScenes = ['👋 Opening Line']
+import { fallbackOptions } from '../features/generation/options'
 
-const fallbackOptions = {
-    scenes: [
-        '👋 Opening Line',
-        '💼 Work Email',
-        '💬 Social Chat',
-        '🏠 Family',
-        '🎧 Customer Service',
-        '💕 Dating',
-        '🎯 Job Interview',
-    ],
-    roles: ['👔 Boss / Manager', '🤝 Colleague', '😊 Friend', '👨‍👩‍👧 Family', '❤️ Partner', '💼 Client', '👤 Stranger'],
-    styles: ['📋 Professional', '🤗 Friendly', '😂 Humorous', '⚡ Direct', '🌸 Subtle', '🎉 Enthusiastic'],
-}
+const requiredScenes = ['👋 Opening Line']
 
 function ensureRequiredOptions(list, required) {
     const normalized = Array.isArray(list) ? [...list] : []

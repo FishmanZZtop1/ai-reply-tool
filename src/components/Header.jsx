@@ -3,19 +3,23 @@
  */
 
 import { memo, useRef, useState, useEffect } from 'react'
-import { motion, AnimatePresence, useMotionValue, useSpring } from 'framer-motion'
+import { motion, AnimatePresence, useMotionValue, useSpring, useReducedMotion } from 'framer-motion'
+import { Avatar, TextInput, UnstyledButton } from '@mantine/core'
+import { ReplyButton } from './ReplyControls'
+import './reply-controls.css'
 import { springs } from '../motion/config'
 import { Coins, Ticket, Link2, LogOut, ChevronDown, UserX, UserPen } from 'lucide-react'
 
 function MagneticNavButton({ children, onClick }) {
     const ref = useRef(null)
+    const reduced = useReducedMotion()
     const x = useMotionValue(0)
     const y = useMotionValue(0)
     const springX = useSpring(x, { stiffness: 400, damping: 30 })
     const springY = useSpring(y, { stiffness: 400, damping: 30 })
 
     const handleMouseMove = (event) => {
-        if (!ref.current) return
+        if (reduced || !ref.current) return
         const rect = ref.current.getBoundingClientRect()
         const centerX = rect.left + rect.width / 2
         const centerY = rect.top + rect.height / 2
@@ -29,7 +33,7 @@ function MagneticNavButton({ children, onClick }) {
     }
 
     return (
-        <motion.button
+        <UnstyledButton component={motion.button}
             ref={ref}
             onClick={onClick}
             onMouseMove={handleMouseMove}
@@ -41,7 +45,7 @@ function MagneticNavButton({ children, onClick }) {
             transition={{ type: 'spring', stiffness: 400, damping: 25 }}
         >
             {children}
-        </motion.button>
+        </UnstyledButton>
     )
 }
 
@@ -69,6 +73,19 @@ function UserDropdown({
     const [localRedeemStatus, setLocalRedeemStatus] = useState('')
     const dropdownRef = useRef(null)
     const buttonRef = useRef(null)
+
+    useEffect(() => {
+        if (!isOpen) return
+        const close = event => {
+            if (event.key !== 'Escape' || event.isComposing) return
+            event.preventDefault()
+            setIsOpen(false)
+            setCouponExpanded(false)
+            buttonRef.current?.focus()
+        }
+        document.addEventListener('keydown', close)
+        return () => document.removeEventListener('keydown', close)
+    }, [isOpen])
 
     useEffect(() => {
         const handleClickOutside = (event) => {
@@ -119,16 +136,19 @@ function UserDropdown({
     }
 
     const handleCouponClick = () => {
+        buttonRef.current?.focus({ preventScroll: true })
         setIsOpen(false)
         onPricingClick()
     }
 
     const handleCreditsClick = () => {
+        buttonRef.current?.focus({ preventScroll: true })
         setIsOpen(false)
         onCreditsClick()
     }
 
     const handleEditProfile = () => {
+        buttonRef.current?.focus({ preventScroll: true })
         setIsOpen(false)
         onEditProfile?.()
     }
@@ -181,23 +201,20 @@ function UserDropdown({
 
     return (
         <div className="relative">
-            <motion.button
+            <UnstyledButton component={motion.button}
                 ref={buttonRef}
                 onClick={() => setIsOpen(!isOpen)}
                 aria-label="Open user menu"
+                aria-expanded={isOpen}
+                aria-controls={isOpen ? 'account-options' : undefined}
                 className="flex items-center gap-3 p-1.5 pr-2.5 rounded-full hover:bg-gray-100 transition-colors"
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
             >
-                <img
-                    src={user.avatar}
-                    alt={user.name}
-                    loading="lazy"
-                    decoding="async"
-                    className={`w-9 h-9 rounded-full object-cover ring-2 ${memberStyle.ring} shadow-md transition-all`}
-                />
-                <div className="flex flex-col items-start hidden sm:flex">
-                    <span className="text-sm font-semibold text-gray-700 leading-none mb-1">{user.name}</span>
+                <Avatar src={user.avatar} name={user.name} alt="" size={36} radius="xl" color="berry"
+                    className={`ring-2 ${memberStyle.ring} shadow-md`} />
+                <div className="hidden sm:flex flex-col items-start max-w-28 lg:max-w-52">
+                    <span className="text-sm font-semibold text-gray-700 leading-none mb-1 truncate max-w-full">{user.name}</span>
                     {!isFree && (
                         <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded leading-none ${memberStyle.badge}`}>
                             {memberStyle.label}
@@ -211,13 +228,14 @@ function UserDropdown({
                 >
                     <ChevronDown className="w-4 h-4 text-gray-400" />
                 </motion.div>
-            </motion.button>
+            </UnstyledButton>
 
             <AnimatePresence>
                 {isOpen && (
                     <motion.div
                         ref={dropdownRef}
-                        className="absolute right-0 top-full mt-2 w-80 rounded-2xl overflow-hidden z-50"
+                        id="account-options"
+                        className="absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-48px)] max-h-[calc(100dvh-80px)] rounded-2xl overflow-y-auto z-50"
                         style={{
                             background: 'rgba(255,255,255,0.98)',
                             boxShadow: '0 20px 60px rgba(0,0,0,0.15)',
@@ -230,13 +248,8 @@ function UserDropdown({
                     >
                         <div className="p-4 border-b border-gray-100">
                             <div className="flex items-center gap-3">
-                                <img
-                                    src={user.avatar}
-                                    alt={user.name}
-                                    loading="lazy"
-                                    decoding="async"
-                                    className={`w-12 h-12 rounded-full object-cover ring-2 ${memberStyle.ring}`}
-                                />
+                                <Avatar src={user.avatar} name={user.name} alt="" size={48} radius="xl" color="berry"
+                                    className={`ring-2 ${memberStyle.ring}`} />
                                 <div className="flex-1 min-w-0">
                                     <div className="font-semibold text-gray-900 truncate mb-1">{user.name}</div>
                                     <div className="text-[11px] text-gray-500 truncate mb-1">{user.email || user.id}</div>
@@ -253,9 +266,9 @@ function UserDropdown({
                         </div>
 
                         <div className="p-2">
-                            <motion.div
+                            <UnstyledButton component={motion.button}
                                 onClick={handleCreditsClick}
-                                className="px-4 py-3 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 mb-2 cursor-pointer hover:shadow-sm transition-all"
+                                className="w-full px-4 py-3 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 mb-2 cursor-pointer hover:shadow-sm transition-shadow"
                                 whileHover={{ x: 4, scale: 1.01 }}
                             >
                                 <div className="flex items-center justify-between mb-2">
@@ -275,10 +288,11 @@ function UserDropdown({
                                         <span className="font-semibold">{permanentCredits}</span>
                                     </div>
                                 </div>
-                            </motion.div>
+                            </UnstyledButton>
 
                             <div>
-                                <motion.button
+                                <UnstyledButton component={motion.button}
+                                    aria-expanded={couponExpanded}
                                     onClick={() => setCouponExpanded(!couponExpanded)}
                                     className="w-full flex items-center justify-between px-4 py-3 rounded-xl hover:bg-gray-50 text-left"
                                     whileHover={{ x: 4 }}
@@ -290,7 +304,7 @@ function UserDropdown({
                                     <motion.div animate={{ rotate: couponExpanded ? 180 : 0 }}>
                                         <ChevronDown className="w-4 h-4 text-gray-400" />
                                     </motion.div>
-                                </motion.button>
+                                </UnstyledButton>
 
                                 <AnimatePresence>
                                     {couponExpanded && (
@@ -301,20 +315,20 @@ function UserDropdown({
                                             exit={{ opacity: 0, height: 0 }}
                                             transition={{ type: 'spring', stiffness: 300, damping: 25 }}
                                         >
-                                            <div
+                                            <UnstyledButton
                                                 onClick={handleCouponClick}
-                                                className="flex items-center justify-between px-4 py-2 rounded-lg bg-amber-50 cursor-pointer hover:bg-amber-100 transition-colors"
+                                                className="w-full flex items-center justify-between px-4 py-2 rounded-lg bg-amber-50 cursor-pointer hover:bg-amber-100 transition-colors"
                                             >
                                                 <span className="text-sm text-amber-700">10% Off</span>
                                                 <span className="text-sm font-bold text-amber-600">x{coupons.discount90}</span>
-                                            </div>
-                                            <div
+                                            </UnstyledButton>
+                                            <UnstyledButton
                                                 onClick={handleCouponClick}
-                                                className="flex items-center justify-between px-4 py-2 rounded-lg bg-orange-50 cursor-pointer hover:bg-orange-100 transition-colors"
+                                                className="w-full flex items-center justify-between px-4 py-2 rounded-lg bg-orange-50 cursor-pointer hover:bg-orange-100 transition-colors"
                                             >
                                                 <span className="text-sm text-orange-700">15% Off</span>
                                                 <span className="text-sm font-bold text-orange-600">x{coupons.discount85}</span>
-                                            </div>
+                                            </UnstyledButton>
                                         </motion.div>
                                     )}
                                 </AnimatePresence>
@@ -328,13 +342,12 @@ function UserDropdown({
                                 </div>
 
                                 <div className="flex items-center gap-2 ml-[30px] mb-2">
-                                    <input
-                                        type="text"
+                                    <TextInput size="xs" radius="sm" className="min-w-0 flex-1"
+                                        aria-label="Your invite code"
                                         value={inviteCode || ''}
                                         readOnly
-                                        className="flex-1 min-w-0 text-xs text-gray-700 bg-gray-100 px-3 py-2 rounded-lg h-8"
                                     />
-                                    <motion.button
+                                    <UnstyledButton component={motion.button}
                                         onClick={handleCopyInviteCode}
                                         aria-label="Copy invite code"
                                         disabled={!inviteCode}
@@ -343,17 +356,16 @@ function UserDropdown({
                                         whileTap={{ scale: 0.95 }}
                                     >
                                         {copiedCode ? '✓ Copied' : 'Copy Code'}
-                                    </motion.button>
+                                    </UnstyledButton>
                                 </div>
 
                                 <div className="flex items-center gap-2 ml-[30px]">
-                                    <input
-                                        type="text"
+                                    <TextInput size="xs" radius="sm" className="min-w-0 flex-1"
+                                        aria-label="Your invite link"
                                         value={inviteLink}
                                         readOnly
-                                        className="flex-1 min-w-0 text-xs text-gray-500 bg-gray-100 px-3 py-2 rounded-lg truncate h-8"
                                     />
-                                    <motion.button
+                                    <UnstyledButton component={motion.button}
                                         onClick={handleCopyLink}
                                         aria-label="Copy invite link"
                                         disabled={!inviteLink}
@@ -362,25 +374,24 @@ function UserDropdown({
                                         whileTap={{ scale: 0.95 }}
                                     >
                                         {copiedLink ? '✓ Copied' : 'Copy'}
-                                    </motion.button>
+                                    </UnstyledButton>
                                 </div>
 
                                 <div className="ml-[30px] mt-2 flex items-center gap-2">
-                                    <input
-                                        type="text"
+                                    <TextInput size="xs" radius="sm" className="min-w-0 flex-1"
+                                        aria-label="Redeem an invite code"
                                         value={inviteCodeInput}
                                         onChange={(event) => setInviteCodeInput(event.target.value)}
                                         placeholder={inviteRedeemed ? 'Invite code already redeemed' : 'Enter invite code'}
                                         disabled={inviteRedeemed || redeemLoading}
-                                        className="flex-1 h-8 rounded-lg border border-gray-200 px-3 text-xs focus:outline-none focus:ring-2 focus:ring-pink-200 disabled:bg-gray-100 disabled:text-gray-400"
                                     />
-                                    <button
+                                    <UnstyledButton
                                         onClick={handleRedeemInvite}
                                         disabled={inviteRedeemed || redeemLoading || !inviteCodeInput.trim()}
                                         className="h-8 px-3 text-xs font-medium rounded-lg bg-gray-800 text-white disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
                                         {redeemLoading ? 'Applying...' : 'Apply'}
-                                    </button>
+                                    </UnstyledButton>
                                 </div>
 
                                 <div className="mt-1 ml-[30px] text-[10px] text-[#E413A2] font-light italic opacity-90">
@@ -394,16 +405,16 @@ function UserDropdown({
 
                             <div className="my-2 border-t border-gray-100" />
 
-                            <motion.button
+                            <UnstyledButton component={motion.button}
                                 onClick={handleEditProfile}
                                 className="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-indigo-50 text-left"
                                 whileHover={{ x: 4 }}
                             >
                                 <UserPen className="w-[18px] h-[18px] text-indigo-500" strokeWidth={1.5} />
                                 <span className="text-sm font-medium text-indigo-600">Edit Profile</span>
-                            </motion.button>
+                            </UnstyledButton>
 
-                            <motion.button
+                            <UnstyledButton component={motion.button}
                                 onClick={() => {
                                     setIsOpen(false)
                                     onLogout()
@@ -413,9 +424,9 @@ function UserDropdown({
                             >
                                 <LogOut className="w-[18px] h-[18px] text-red-500" strokeWidth={1.5} />
                                 <span className="text-sm font-medium text-red-600">Log Out</span>
-                            </motion.button>
+                            </UnstyledButton>
 
-                            <motion.button
+                            <UnstyledButton component={motion.button}
                                 onClick={() => {
                                     setIsOpen(false)
                                     onDeleteAccount?.()
@@ -424,8 +435,8 @@ function UserDropdown({
                                 whileHover={{ x: 4 }}
                             >
                                 <UserX className="w-[18px] h-[18px] text-gray-500" strokeWidth={1.5} />
-                                <span className="text-sm font-medium text-gray-500">注销账户</span>
-                            </motion.button>
+                                <span className="text-sm font-medium text-gray-500">Delete account</span>
+                            </UnstyledButton>
                         </div>
                     </motion.div>
                 )}
@@ -456,7 +467,7 @@ const Header = memo(function Header({
         if (element) {
             const yOffset = -100
             const y = element.getBoundingClientRect().top + window.pageYOffset + yOffset
-            window.scrollTo({ top: y, behavior: 'smooth' })
+            window.scrollTo({ top: y, behavior: 'auto' })
         }
     }
 
@@ -476,7 +487,7 @@ const Header = memo(function Header({
                 backdropFilter: 'blur(20px)',
                 borderBottom: '1px solid rgba(0, 0, 0, 0.05)',
             }}
-            className="flex items-center justify-between px-8"
+            className="reply-header flex items-center justify-between px-8"
         >
             <div className="flex items-center gap-8">
                 <motion.a
@@ -485,7 +496,7 @@ const Header = memo(function Header({
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                 >
-                    <img src="/logo-text.svg" alt="AI Reply" className="h-8 w-auto" width="128" height="32" />
+                    <img src="/logo-text.svg" alt="" className="h-8 w-auto" width="128" height="32" />
                     <span className="text-xl font-bold tracking-tight text-gray-900">AI Reply</span>
                 </motion.a>
 
@@ -498,8 +509,8 @@ const Header = memo(function Header({
             <div className="flex items-center gap-4">
                 {isLoggedIn && user ? (
                     <>
-                        <div className="hidden md:flex items-center gap-2 rounded-full border border-amber-100 bg-gradient-to-r from-amber-50 to-orange-50 px-2 py-1">
-                            <button
+                        <div className="hidden lg:flex items-center gap-2 rounded-full border border-amber-100 bg-gradient-to-r from-amber-50 to-orange-50 px-2 py-1">
+                            <UnstyledButton
                                 onClick={onCreditsClick}
                                 className="flex items-center gap-2 rounded-full px-3 py-1 text-left hover:bg-white/70 transition-colors"
                             >
@@ -507,13 +518,13 @@ const Header = memo(function Header({
                                 <div className="flex items-center gap-2 text-[11px] text-amber-800 whitespace-nowrap">
                                     <span className="font-bold">Total Credits {creditSummary?.totalCredits ?? 0}</span>
                                 </div>
-                            </button>
-                            <button
+                            </UnstyledButton>
+                            <UnstyledButton
                                 onClick={onPricingClick}
                                 className="h-8 px-3 rounded-full bg-gray-900 text-white text-xs font-semibold hover:bg-gray-800 transition-colors"
                             >
                                 Renew
-                            </button>
+                            </UnstyledButton>
                         </div>
 
                         <UserDropdown
@@ -533,19 +544,9 @@ const Header = memo(function Header({
                         />
                     </>
                 ) : (
-                    <motion.button
-                        onClick={onLoginClick}
-                        className="px-5 py-2 text-sm font-semibold text-white rounded-full bg-gradient-to-r from-[#E413A2] to-[#FF789A]"
-                        style={{ boxShadow: '0 4px 14px rgba(228, 19, 162, 0.3)' }}
-                        whileHover={{
-                            scale: 1.05,
-                            boxShadow: '0 8px 24px rgba(228, 19, 162, 0.4)',
-                        }}
-                        whileTap={{ scale: 0.95 }}
-                        transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                    >
+                    <ReplyButton onClick={onLoginClick} kind="login">
                         Login
-                    </motion.button>
+                    </ReplyButton>
                 )}
             </div>
         </motion.header>

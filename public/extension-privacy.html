@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chrome extension privacy notice | AI Reply Tool</title>
+  <link rel="canonical" href="https://aireplytool.com/extension-privacy.html">
+  <style>
+    body { margin: 0 auto; padding: 2rem max(1.25rem, 4vw) 4rem; max-width: 44rem; color: #24212b; background: #fff; font: 1rem/1.65 system-ui, sans-serif }
+    a { color: #a20b58; text-underline-offset: .2em; overflow-wrap: anywhere }
+    a:focus-visible { outline: 3px solid #ac1463; outline-offset: 4px }
+    h1, h2 { line-height: 1.22; letter-spacing: -.025em }
+    h1 { font-size: clamp(1.8rem, 5vw, 2.4rem); margin: 1.6rem 0 .5rem }
+    h2 { font-size: 1.3rem; margin: 2rem 0 .6rem }
+    p { margin: .65rem 0 }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="/">AI Reply Tool</a>
+    <h1>Chrome extension privacy notice</h1>
+    <p>Version 1.0.0</p>
+    <p>AI Reply Tool helps you draft responses to emails and chats. You choose the text to submit. You review the draft and decide whether to copy or insert it. The extension never sends a message on your behalf.</p>
+    <h2>What the extension reads</h2>
+    <p>On Gmail, Outlook on the web, LinkedIn, WhatsApp Web and Slack, the extension looks for reply editors so it can offer the AI Reply button. When you click that button, it tries to put the latest incoming message from the current conversation into the draft panel. To avoid inserting a reply in the wrong conversation, it checks the page address and conversation context locally. Quick reply starts with an empty field. You can edit or remove text before generating. Only include information you have permission to share.</p>
+    <h2>What leaves your browser</h2>
+    <p>The extension uses the sign-in session on aireplytool.com to check your account through Supabase and associate requests and history with your account. Our service uses the account identifier and available IP address to limit requests and protect against abuse. It does not give the email or chat page your sign-in token.</p>
+    <p>When you request a draft or revision, AI Reply Tool processes the message, preferences and notes you submit, including the draft and editing instructions for a revision. Our backend runs on Supabase and sends the content needed to generate replies to OpenAI over HTTPS. The request sets <code>store</code> to <code>false</code>. This setting does not rule out provider security or abuse monitoring.</p>
+    <p>The extension uses conversation data to provide your requested drafts, restore history and resolve interrupted requests. It does not sell that data, use it to target ads or send it to advertising networks. If you choose to upgrade, the website handles checkout separately through Stripe.</p>
+    <h2>History, storage and removal</h2>
+    <p>Local extension storage holds up to 20 recent generations per account on this device, including the message, settings, notes and replies. Use Reply history, then Clear history and Delete drafts to remove that account’s local entries. Removing the extension clears its local data. Signing out alone does not erase those entries.</p>
+    <p>Our service keeps account and credit records, request identifiers, generation status, a message fingerprint, request details such as length and language, and generated replies for retrieving results and preventing duplicate charges. Clearing extension history does not remove server records. You can request access or deletion using the contact below. Some records may need to be retained for billing or legal obligations.</p>
+    <h2>Contact</h2>
+    <p>Email <a href="mailto:hello@aireplytool.com">hello@aireplytool.com</a> with privacy questions or requests. See the <a href="/privacy-policy.html">website privacy notice</a> for information about your account and rights.</p>
+  </main>
+</body>
+</html>

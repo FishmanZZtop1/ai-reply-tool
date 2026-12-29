@@ -3,11 +3,13 @@ import { requireUser } from '../_shared/auth.ts'
 import { createAdminClient } from '../_shared/supabase.ts'
 import { errorResponse, getClientIp, jsonResponse, readJsonBody } from '../_shared/http.ts'
 import { inferLanguageFromMessage } from '../_shared/language.ts'
+import { resolveReplyPreferences, type ReplyEffort } from '../_shared/reply-preferences.ts'
 
 type GenerateRequest = {
   message?: string
   notes?: string
   language?: string
+  thinking?: string
   idempotency_key?: string
   variations?: number
   options?: {
@@ -27,11 +29,12 @@ type WalletSnapshot = {
   total_credits: number
 }
 
+const MODEL_ERROR_MESSAGE = 'The reply service is temporarily unavailable. Please try again in a few minutes.'
 const CREDITS_PER_REQUEST = 100
 const MESSAGE_MAX = 6000
 const NOTES_MAX = 1200
 const IDEMPOTENCY_KEY_MAX = 96
-const GEMINI_TIMEOUT_MS = Number.parseInt(Deno.env.get('GEMINI_TIMEOUT_MS') || '25000', 10)
+const OPENAI_TIMEOUT_MS = Math.min(45000, Math.max(1000, Number(Deno.env.get('OPENAI_TIMEOUT_MS')) || 25000))
 
 function normalizeString(value: unknown, maxLength: number) {
   if (typeof value !== 'string') {
@@ -57,6 +60,7 @@ function normalizeInput(payload: GenerateRequest) {
     message,
     notes,
     language,
+    thinking: payload.thinking,
     idempotencyKey,
     variations,
     options: {
@@ -190,31 +194,6 @@ function buildPerspectiveRetryPrompt(input: ReturnType<typeof normalizeInput>, e
   ].join('\n')
 }
 
-function extractReplies(rawText: string, expectedCount: number) {
-  const normalizedText = rawText?.trim()
-  if (!normalizedText) {
-    return []
-  }
-
-  try {
-    const parsed = JSON.parse(normalizedText)
-    if (Array.isArray(parsed?.replies)) {
-      return parsed.replies
-        .map((reply) => (typeof reply === 'string' ? reply.trim() : ''))
-        .filter(Boolean)
-        .slice(0, expectedCount)
-    }
-  } catch (_error) {
-    // Fall back to plain text extraction.
-  }
-
-  return normalizedText
-    .split('\n')
-    .map((line) => line.replace(/^[-*\d.\s]+/, '').trim())
-    .filter(Boolean)
-    .slice(0, expectedCount)
-}
-
 function parseReplies(value: unknown) {
   if (!Array.isArray(value)) {
     return [] as string[]
@@ -239,53 +218,52 @@ async function deterministicRequestId(userId: string, idempotencyKey: string) {
   return `${base.slice(0, 8)}-${base.slice(8, 12)}-4${base.slice(13, 16)}-a${base.slice(17, 20)}-${base.slice(20, 32)}`
 }
 
-async function callGemini({
-  apiKey,
-  model,
-  prompt,
-  variations,
-}: {
-  apiKey: string
-  model: string
-  prompt: string
-  variations: number
-}) {
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS)
+type ReplyOutput = { type: string, content?: { type: string, text?: string }[] }
 
+async function requestReplies(
+  settings: { apiKey: string, model: string, effort: ReplyEffort, variations: number },
+  prompt: string,
+) {
+  const { apiKey, model, effort, variations } = settings
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), OPENAI_TIMEOUT_MS)
   try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        signal: controller.signal,
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.7,
-            topP: 0.9,
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: 'object',
+    const response = await fetch('https://api.openai.com/v1/responses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      redirect: 'error',
+      signal: controller.signal,
+      body: JSON.stringify({
+        model, input: prompt, store: false, reasoning: { effort },
+        max_output_tokens: 4096,
+        text: {
+          format: {
+            type: 'json_schema', name: 'reply_drafts', strict: true,
+            schema: {
+              type: 'object', additionalProperties: false, required: ['replies'],
               properties: {
                 replies: {
-                  type: 'array',
-                  minItems: variations,
-                  maxItems: variations,
+                  type: 'array', minItems: variations, maxItems: variations,
                   items: { type: 'string' },
                 },
               },
-              required: ['replies'],
             },
           },
-        }),
-      },
-    )
-
-    return response
+        },
+      }),
+    })
+    if (!response.ok) return []
+    const payload: { status: string, output?: ReplyOutput[] } = await response.json()
+    if (payload.status !== 'completed' || !Array.isArray(payload.output)) return []
+    const content = payload.output.filter(item => item.type === 'message').flatMap(item => item.content ?? [])
+    if (content.length !== 1 || content[0].type !== 'output_text' || !content[0].text) return []
+    try {
+      const drafts = JSON.parse(content[0].text)?.replies
+      const replies = parseReplies(drafts)
+      return replies.length === variations && drafts.length === variations ? replies : []
+    } catch {
+      return []
+    }
   } finally {
     clearTimeout(timeout)
   }
@@ -360,45 +338,6 @@ function asObject(value: unknown) {
   return {}
 }
 
-async function patchChargeLedgerMetadata(
-  admin: ReturnType<typeof createAdminClient>,
-  userId: string,
-  requestId: string,
-  patch: Record<string, unknown>,
-) {
-  const { data, error } = await findGenerationChargeLedger(admin, userId, requestId)
-
-  if (error || !data?.id) {
-    return
-  }
-
-  const nextMetadata = {
-    ...asObject(data.metadata),
-    ...patch,
-  }
-
-  await admin
-    .from('credit_ledger')
-    .update({ metadata: nextMetadata })
-    .eq('id', data.id)
-}
-
-async function refundCredits(
-  admin: ReturnType<typeof createAdminClient>,
-  userId: string,
-  amount: number,
-  metadata: Record<string, unknown>,
-) {
-  const { error } = await admin.rpc('add_credits', {
-    p_user_id: userId,
-    p_amount: amount,
-    p_reason: 'generation_refund',
-    p_metadata: metadata,
-  })
-
-  return !error
-}
-
 function isRecoverableStatus(status: string) {
   return status !== 'success' && status !== 'running'
 }
@@ -413,16 +352,11 @@ Deno.serve(async (request) => {
   }
 
   const admin = createAdminClient()
-  let activeUserId = ''
-  let activeRequestId = ''
-  let activeIdempotencyKey = ''
-  let creditsConsumed = false
-  let refundApplied = false
+  let failOwnedRequest: (() => Promise<Response>) | undefined
   const startedAt = Date.now()
 
   try {
     const user = await requireUser(request)
-    activeUserId = user.id
 
     const body = await readJsonBody<GenerateRequest>(request)
     const input = normalizeInput(body)
@@ -432,9 +366,7 @@ Deno.serve(async (request) => {
     }
 
     const idempotencyKey = input.idempotencyKey || crypto.randomUUID()
-    activeIdempotencyKey = idempotencyKey
     const requestId = await deterministicRequestId(user.id, idempotencyKey)
-    activeRequestId = requestId
 
     const { data: existingEvent, error: existingEventError } = await admin
       .from('generation_events')
@@ -450,16 +382,12 @@ Deno.serve(async (request) => {
     if (existingEvent) {
       if (existingEvent.status === 'success') {
         const walletSnapshot = await getWalletSnapshot(admin, user.id)
-        const { data: chargeRow } = await findGenerationChargeLedger(admin, user.id, requestId)
+        const { data: chargeRow, error: lookupError } = await findGenerationChargeLedger(admin, user.id, requestId)
         const chargeMetadata = asObject(chargeRow?.metadata)
         const replies = parseReplies(chargeMetadata.replies)
 
-        if (!replies.length) {
-          return jsonResponse({
-            request_id: requestId,
-            idempotency_key: idempotencyKey,
-            status: 'running',
-          }, 202)
+        if (lookupError || !replies.length) {
+          return errorResponse('Could not load the completed reply.', 500, 'generation_lookup_error')
         }
 
         return jsonResponse({
@@ -486,8 +414,10 @@ Deno.serve(async (request) => {
 
       const { data: refundRow } = await findGenerationRefundLedger(admin, user.id, requestId)
       const refundMetadata = asObject(refundRow?.metadata)
-      const errorMessage = String(refundMetadata.error_message || 'Previous generation request failed. Please regenerate.')
       const errorCode = String(refundMetadata.error_code || existingEvent.status || 'generation_failed')
+      const errorMessage = errorCode === 'model_error' || existingEvent.status === 'model_error'
+        ? MODEL_ERROR_MESSAGE
+        : String(refundMetadata.error_message || 'Previous generation request failed. Please regenerate.')
 
       return errorResponse(
         errorMessage,
@@ -503,6 +433,15 @@ Deno.serve(async (request) => {
       )
     }
 
+    const apiKey = Deno.env.get('OPENAI_API_KEY')?.trim()
+    if (!apiKey) return errorResponse(MODEL_ERROR_MESSAGE, 503, 'missing_env')
+
+    const model = Deno.env.get('OPENAI_MODEL')?.trim() || 'gpt-5.4-mini'
+    const preferences = resolveReplyPreferences(model, input.thinking)
+    if (!preferences.ok) {
+      return errorResponse(preferences.error, preferences.code === 'model_unavailable' ? 503 : 400, preferences.code)
+    }
+    const settings = { apiKey, model, effort: preferences.effort, variations: input.variations }
     const messageHash = await sha256(input.message)
     const effectiveLanguage = input.message
       ? inferLanguageFromMessage(input.message)
@@ -529,8 +468,6 @@ Deno.serve(async (request) => {
       return errorResponse('Insufficient credits.', 402, 'insufficient_credits')
     }
 
-    const geminiModel = Deno.env.get('GEMINI_MODEL') || 'gemini-2.0-flash'
-
     const { error: insertEventError } = await admin
       .from('generation_events')
       .insert({
@@ -540,7 +477,7 @@ Deno.serve(async (request) => {
         input_char_count: input.message.length,
         variations: input.variations,
         language: effectiveLanguage,
-        model: geminiModel,
+        model,
         status: 'running',
       })
 
@@ -556,222 +493,70 @@ Deno.serve(async (request) => {
       return errorResponse(insertEventError.message, 500, 'generation_create_error')
     }
 
-    const metadata = {
-      request_id: requestId,
-      idempotency_key: idempotencyKey,
-      language: effectiveLanguage,
-      variations: input.variations,
-      source: 'generation',
-      credits_charged: CREDITS_PER_REQUEST,
+    // Only the invocation that inserted this event may settle it. Lookups,
+    // replays and duplicate inserts must never change an existing outcome.
+    const ids = { request_id: requestId, idempotency_key: idempotencyKey }
+    async function settle(status: string, errorMessage?: string, replies?: string[]) {
+      try {
+        const { data, error } = await admin.rpc('settle_generation', {
+          p_user_id: user.id,
+          p_request_id: requestId,
+          p_status: status,
+          p_latency_ms: Date.now() - startedAt,
+          p_replies: replies ?? null,
+          p_error_message: errorMessage ?? null,
+        })
+        return error ? null : data
+      } catch {
+        // A transport failure can also occur *after* commit.
+        return null
+      }
     }
 
-    const { data: consumeResult, error: consumeError } = await admin.rpc('consume_credits', {
+    async function fail(code: string, message: string, httpStatus: number, responseCode = code) {
+      const outcome = await settle(code, message) ?? await settle(code, message)
+      if (outcome !== code) {
+        // The reply may have committed. Keep the original key for status polling.
+        return jsonResponse({ ...ids, status: 'running' }, 202)
+      }
+      return errorResponse(message, httpStatus, responseCode, ids)
+    }
+    failOwnedRequest = () => fail('internal_error', 'Unexpected error.', 500)
+
+    const { data: consumeResult, error: consumeError } = await admin.rpc('charge_generation', {
       p_user_id: user.id,
+      p_request_id: requestId,
       p_amount: CREDITS_PER_REQUEST,
-      p_reason: 'reply_generation',
-      p_metadata: metadata,
+      p_metadata: { ...ids, language: effectiveLanguage, variations: input.variations, source: 'generation' },
     })
 
     if (consumeError) {
-      await admin
-        .from('generation_events')
-        .update({
-          status: 'credit_consume_failed',
-          latency_ms: Date.now() - startedAt,
-        })
-        .eq('request_id', requestId)
-
       if (String(consumeError.message).includes('INSUFFICIENT_CREDITS')) {
-        return errorResponse('Insufficient credits.', 402, 'insufficient_credits')
+        return fail('credit_consume_failed', 'Insufficient credits.', 402, 'insufficient_credits')
       }
-
-      return errorResponse(consumeError.message, 500, 'credit_consume_failed')
+      return fail('credit_consume_failed', 'Could not charge credits.', 500)
     }
 
-    creditsConsumed = true
-
-    const geminiApiKey = Deno.env.get('GEMINI_API_KEY')
-    if (!geminiApiKey) {
-      refundApplied = await refundCredits(admin, user.id, CREDITS_PER_REQUEST, {
-        ...metadata,
-        reason: 'missing_gemini_key',
-        error_code: 'missing_env',
-        error_message: 'GEMINI_API_KEY is missing.',
-      })
-
-      await admin
-        .from('generation_events')
-        .update({
-          status: 'missing_env',
-          latency_ms: Date.now() - startedAt,
-        })
-        .eq('request_id', requestId)
-
-      await patchChargeLedgerMetadata(admin, user.id, requestId, {
-        status: 'failed',
-        error_code: 'missing_env',
-        error_message: 'GEMINI_API_KEY is missing.',
-        refund_applied: refundApplied,
-      })
-
-      return errorResponse('GEMINI_API_KEY is missing.', 500, 'missing_env')
-    }
-
-    let geminiResponse: Response
+    let replies: string[]
     try {
-      geminiResponse = await callGemini({
-        apiKey: geminiApiKey,
-        model: geminiModel,
-        prompt: buildPrompt(input, effectiveLanguage),
-        variations: input.variations,
-      })
+      replies = await requestReplies(settings, buildPrompt(input, effectiveLanguage))
+      if (!replies.length) return fail('model_error', MODEL_ERROR_MESSAGE, 502)
+      if (hasAssistantMetaReplies(replies)) {
+        replies = await requestReplies(settings, buildPerspectiveRetryPrompt(input, effectiveLanguage))
+      }
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
-        refundApplied = await refundCredits(admin, user.id, CREDITS_PER_REQUEST, {
-          ...metadata,
-          reason: 'model_timeout',
-          error_code: 'model_timeout',
-          error_message: 'Model request timed out. Please retry.',
-        })
-
-        await admin
-          .from('generation_events')
-          .update({
-            status: 'model_timeout',
-            latency_ms: Date.now() - startedAt,
-          })
-          .eq('request_id', requestId)
-
-        await patchChargeLedgerMetadata(admin, user.id, requestId, {
-          status: 'failed',
-          error_code: 'model_timeout',
-          error_message: 'Model request timed out. Please retry.',
-          refund_applied: refundApplied,
-        })
-
-        return errorResponse('Model request timed out. Please retry.', 504, 'model_timeout', {
-          request_id: requestId,
-          idempotency_key: idempotencyKey,
-        })
+        return fail('model_timeout', 'Model request timed out. Please retry.', 504)
       }
-
       throw error
     }
-
-    const geminiPayload = await geminiResponse.json().catch(() => ({}))
-    const rawText = geminiPayload?.candidates?.[0]?.content?.parts?.[0]?.text || ''
-
-    if (!geminiResponse.ok || !rawText) {
-      const modelErrorMessage = geminiPayload?.error?.message || 'Failed to generate reply.'
-
-      refundApplied = await refundCredits(admin, user.id, CREDITS_PER_REQUEST, {
-        ...metadata,
-        reason: 'model_failure',
-        error_code: 'model_error',
-        error_message: modelErrorMessage,
-      })
-
-      await admin
-        .from('generation_events')
-        .update({
-          status: 'model_error',
-          latency_ms: Date.now() - startedAt,
-        })
-        .eq('request_id', requestId)
-
-      await patchChargeLedgerMetadata(admin, user.id, requestId, {
-        status: 'failed',
-        error_code: 'model_error',
-        error_message: modelErrorMessage,
-        refund_applied: refundApplied,
-      })
-
-      return errorResponse(
-        modelErrorMessage,
-        502,
-        'model_error',
-        {
-          request_id: requestId,
-          idempotency_key: idempotencyKey,
-        },
-      )
+    if (!replies.length || hasAssistantMetaReplies(replies)) {
+      return fail('invalid_perspective', 'Model output did not meet reply perspective requirements.', 502, 'invalid_reply_perspective')
     }
 
-    let replies = extractReplies(rawText, input.variations)
-
-    if (replies.length && hasAssistantMetaReplies(replies)) {
-      try {
-        const retryResponse = await callGemini({
-          apiKey: geminiApiKey,
-          model: geminiModel,
-          prompt: buildPerspectiveRetryPrompt(input, effectiveLanguage),
-          variations: input.variations,
-        })
-
-        const retryPayload = await retryResponse.json().catch(() => ({}))
-        const retryText = retryPayload?.candidates?.[0]?.content?.parts?.[0]?.text || ''
-
-        if (retryResponse.ok && retryText) {
-          const retriedReplies = extractReplies(retryText, input.variations)
-          if (retriedReplies.length && !hasAssistantMetaReplies(retriedReplies)) {
-            replies = retriedReplies
-          }
-        }
-      } catch {
-        // Keep first-pass replies and validate below.
-      }
+    if (await settle('success', undefined, replies) !== 'success') {
+      return failOwnedRequest()
     }
-
-    if (replies.length && hasAssistantMetaReplies(replies)) {
-      replies = []
-    }
-
-    if (!replies.length) {
-      refundApplied = await refundCredits(admin, user.id, CREDITS_PER_REQUEST, {
-        ...metadata,
-        reason: 'empty_output',
-        error_code: 'invalid_reply_perspective',
-        error_message: 'Model output did not meet reply perspective requirements.',
-      })
-
-      await admin
-        .from('generation_events')
-        .update({
-          status: 'invalid_perspective',
-          latency_ms: Date.now() - startedAt,
-        })
-        .eq('request_id', requestId)
-
-      await patchChargeLedgerMetadata(admin, user.id, requestId, {
-        status: 'failed',
-        error_code: 'invalid_reply_perspective',
-        error_message: 'Model output did not meet reply perspective requirements.',
-        refund_applied: refundApplied,
-      })
-
-      return errorResponse('Model output did not meet reply perspective requirements.', 502, 'invalid_reply_perspective', {
-        request_id: requestId,
-        idempotency_key: idempotencyKey,
-      })
-    }
-
-    const latencyMs = Date.now() - startedAt
-
-    await admin
-      .from('generation_events')
-      .update({
-        status: 'success',
-        latency_ms: latencyMs,
-      })
-      .eq('request_id', requestId)
-
-    await patchChargeLedgerMetadata(admin, user.id, requestId, {
-      status: 'success',
-      language: effectiveLanguage,
-      replies,
-      completed_at: new Date().toISOString(),
-      refund_applied: false,
-    })
 
     return jsonResponse({
       request_id: requestId,
@@ -784,34 +569,9 @@ Deno.serve(async (request) => {
       remaining_credits: Number(consumeResult?.total_credits ?? 0),
       language: effectiveLanguage,
     })
-  } catch (error) {
-    if (activeRequestId && activeUserId) {
-      if (creditsConsumed && !refundApplied) {
-        refundApplied = await refundCredits(admin, activeUserId, CREDITS_PER_REQUEST, {
-          request_id: activeRequestId,
-          idempotency_key: activeIdempotencyKey,
-          source: 'generation',
-          reason: 'unexpected_internal_error',
-          error_code: 'internal_error',
-          error_message: error.message || 'Unexpected error.',
-        })
-      }
-
-      await admin
-        .from('generation_events')
-        .update({
-          status: 'internal_error',
-          latency_ms: Date.now() - startedAt,
-        })
-        .eq('request_id', activeRequestId)
-
-      await patchChargeLedgerMetadata(admin, activeUserId, activeRequestId, {
-        status: 'failed',
-        error_code: 'internal_error',
-        error_message: error.message || 'Unexpected error.',
-        refund_applied: refundApplied,
-      })
-    }
+  } catch (cause) {
+    const error = cause instanceof Error ? cause : new Error('Unexpected error.')
+    if (failOwnedRequest) return failOwnedRequest()
 
     if (error.message === 'unauthorized') {
       return errorResponse('Authentication required.', 401, 'auth_required')
