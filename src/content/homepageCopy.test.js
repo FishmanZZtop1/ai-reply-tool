@@ -74,7 +74,7 @@ describe('homepage prerender copy', () => {
                 }
             }
             for (const fact of ['fictional messages', '500 free credits once', '100 credits each', '6,000 characters',
-                '1,200 characters', '$2.99', '$29.90', '$39.90', '$188', 'Applicable taxes are added at checkout.',
+                '1,200 characters', '$9.99', '$29.90', '$39.90', '$188', 'Applicable taxes are added at checkout.',
                 '50 recent generations', 'credit transaction']) {
                 expect(content).toContain(fact)
             }

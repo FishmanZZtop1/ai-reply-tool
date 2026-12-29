@@ -492,6 +492,7 @@ function App() {
         try {
             const response = await apiPost('create-checkout', {
                 plan_code: planCode,
+                ...(planCode === 'credit_pack_starter' && { expected_pack_cents: 999 }),
             })
 
             if (checkoutRequest.current !== request) return

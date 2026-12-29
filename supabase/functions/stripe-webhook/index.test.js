@@ -8,7 +8,7 @@ vi.mock('../_shared/supabase.ts', () => ({ createAdminClient }))
 vi.mock('../_shared/auth.ts', () => ({ requireUser }))
 
 const plans = [
-  ['credit_pack_starter', 'price_pack', 299],
+  ['credit_pack_starter', 'price_pack', 999],
   ['monthly_pro_once', 'price_pass', 3990],
   ['lifetime_pro', 'price_lifetime', 18800],
   ['monthly_pro_auto', 'price_monthly', 2990],
@@ -43,7 +43,7 @@ beforeEach(() => {
   })
   requireUser.mockResolvedValue(user)
   rpc = vi.fn(async () => ({ data: true }))
-  planRow = { price_usd: 2.99 }
+  planRow = { price_usd: 9.99 }
   const from = () => ({
     select() { return this },
     eq() { return this },
@@ -59,14 +59,19 @@ afterEach(() => {
   vi.resetModules()
 })
 
-async function checkout(code = plans[0][0]) {
+async function checkout(code = plans[0][0], expected = 999) {
   await import('../create-checkout/index.ts')
   return handler(new Request('https://example.invalid/create-checkout', {
-    method: 'POST', body: JSON.stringify({ plan_code: code, price_id: 'fake', user_id: 'other', amount: 1 }),
+    method: 'POST', body: JSON.stringify({ plan_code: code, expected_pack_cents: expected, price_id: 'fake', user_id: 'other', amount: 1 }),
   }))
 }
 
 describe('hosted checkout with an isolated Stripe API substitute', () => {
+  it.each([null, 299, '999'])('blocks stale Welcome Pack quotes before checkout (%s)', async expected => {
+    expect((await checkout('credit_pack_starter', expected)).status).toBe(409)
+    expect(stripe).not.toHaveBeenCalled()
+  })
+
   it.each(plans)('binds %s to the correct account price, email and mode', async (code, id, cents) => {
     const monthly = code === 'monthly_pro_auto'
     planRow.price_usd = cents / 100
@@ -110,23 +115,23 @@ describe('hosted checkout with an isolated Stripe API substitute', () => {
   })
 
   it.each([
-    [{ ...totals(299, 20) }, 200],
-    [{ ...totals(299, 20), amount_total: 320 }, 503],
-    [{ ...totals(299), automatic_tax: { enabled: false } }, 503],
-    [{ ...totals(299), automatic_tax: { enabled: true, status: 'failed' } }, 503],
-    [{ ...totals(299), status: 'expired' }, 503],
-    [{ ...totals(299), mode: 'subscription' }, 503],
-    [{ ...totals(299), url: 'https://checkout.stripe.com.example.invalid' }, 503],
-    [{ ...totals(299), automatic_tax: { enabled: true, status: null } }, 200],
-    [{ amount_subtotal: 299, amount_total: null, total_details: null, automatic_tax: awaitingAddress }, 200],
-    [{ amount_subtotal: 299, amount_total: 299, total_details: null, automatic_tax: awaitingAddress }, 200],
+    [{ ...totals(999, 20) }, 200],
+    [{ ...totals(999, 20), amount_total: 1020 }, 503],
+    [{ ...totals(999), automatic_tax: { enabled: false } }, 503],
+    [{ ...totals(999), automatic_tax: { enabled: true, status: 'failed' } }, 503],
+    [{ ...totals(999), status: 'expired' }, 503],
+    [{ ...totals(999), mode: 'subscription' }, 503],
+    [{ ...totals(999), url: 'https://checkout.stripe.com.example.invalid' }, 503],
+    [{ ...totals(999), automatic_tax: { enabled: true, status: null } }, 200],
+    [{ amount_subtotal: 999, amount_total: null, total_details: null, automatic_tax: awaitingAddress }, 200],
+    [{ amount_subtotal: 999, amount_total: 999, total_details: null, automatic_tax: awaitingAddress }, 200],
     [{ amount_subtotal: 298, amount_total: null, total_details: null, automatic_tax: awaitingAddress }, 503],
-    [{ amount_subtotal: 299, amount_total: 310, total_details: null, automatic_tax: awaitingAddress }, 503],
-    [{ amount_subtotal: 299, amount_total: 299, total_details: null }, 503],
-    [{ ...totals(299), automatic_tax: awaitingAddress, total_details: { amount_tax: 0, amount_discount: 10 } }, 503],
+    [{ amount_subtotal: 999, amount_total: 1010, total_details: null, automatic_tax: awaitingAddress }, 503],
+    [{ amount_subtotal: 999, amount_total: 999, total_details: null }, 503],
+    [{ ...totals(999), automatic_tax: awaitingAddress, total_details: { amount_tax: 0, amount_discount: 10 } }, 503],
   ])('checks Stripe’s proposed subtotal and calculated tax before redirect %j', async (overrides, status) => {
     stripe.mockResolvedValueOnce(Response.json({
-      active: true, ...price('price_pack', 299), currency: 'usd', livemode: false, type: 'one_time',
+      active: true, ...price('price_pack', 999), currency: 'usd', livemode: false, type: 'one_time',
     })).mockResolvedValueOnce(Response.json({
       automatic_tax: automaticTax, status: 'open', mode: 'payment', currency: 'usd', livemode: false, url: 'https://checkout.stripe.com/c/pay/fixture',
       ...overrides,
@@ -140,7 +145,7 @@ describe('hosted checkout with an isolated Stripe API substitute', () => {
   ])(
     'refuses a mismatched Stripe price %j', async overrides => {
       stripe.mockResolvedValueOnce(Response.json({
-        active: true, ...price('price_pack', 299), currency: 'usd', livemode: false, type: 'one_time', ...overrides,
+        active: true, ...price('price_pack', 999), currency: 'usd', livemode: false, type: 'one_time', ...overrides,
       }))
       expect((await checkout()).status).toBe(503)
       expect(stripe).toHaveBeenCalledTimes(1)
@@ -213,18 +218,18 @@ describe('Stripe webhook with real HMAC and simulated provider and database', ()
   })
 
   it('credits the original plan amount when Stripe adds exclusive tax to a one-time payment', async () => {
-    stripe.mockResolvedValueOnce(Response.json({ data: [{ quantity: 1, price: price('price_pack', 299) }] }))
-    const response = await webhook({ ...session(), ...totals(299, 23) })
+    stripe.mockResolvedValueOnce(Response.json({ data: [{ quantity: 1, price: price('price_pack', 999) }] }))
+    const response = await webhook({ ...session(), ...totals(999, 23) })
     expect(response.status).toBe(200)
-    expect(rpc).toHaveBeenCalledWith('fulfill_stripe_payment', expect.objectContaining({ p_amount_cents: 299 }))
+    expect(rpc).toHaveBeenCalledWith('fulfill_stripe_payment', expect.objectContaining({ p_amount_cents: 999 }))
   })
 
   it.each([
     { amount_subtotal: 298 }, { automatic_tax: { enabled: false } },
     { total_details: null }, { amount_total: null, total_details: null, automatic_tax: awaitingAddress },
     { automatic_tax: { enabled: true, status: 'requires_location_inputs' } },
-    { ...totals(299, 10), amount_total: 311 },
-    { ...totals(299, -1) },
+    { ...totals(999, 10), amount_total: 1011 },
+    { ...totals(999, -1) },
     { total_details: { amount_discount: 5, amount_shipping: 5, amount_tax: 0 } },
     { total_details: { amount_discount: 0, amount_shipping: 5, amount_tax: 0 } },
     { amount_total: 1 }, { currency: 'gbp' }, { client_reference_id: 'other' }])(
@@ -237,7 +242,7 @@ describe('Stripe webhook with real HMAC and simulated provider and database', ()
     stripe.mockResolvedValueOnce(Response.json({ data: [{ quantity: 1, price: { id: 'price_other' } }] }))
     expect((await webhook(session())).status).toBe(500)
     expect(rpc).not.toHaveBeenCalled()
-    stripe.mockResolvedValueOnce(Response.json({ data: [{ quantity: 1, price: price('price_pack', 299) }] }))
+    stripe.mockResolvedValueOnce(Response.json({ data: [{ quantity: 1, price: price('price_pack', 999) }] }))
     rpc.mockResolvedValueOnce({ error: { message: 'private error details' } })
     const response = await webhook(session())
     expect(response.status).toBe(500)

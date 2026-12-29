@@ -130,7 +130,7 @@ export const FAQ = {
         },
         {
             title: 'What happens when I run out of credits?',
-            text: `The Welcome Pack adds 2,000 permanent credits for $2.99. Pro includes 2,000 credits a day for $29.90 a month with automatic renewal or $39.90 for one month without renewal. Lifetime Pro costs $188 and includes 5,000 credits a day. Daily credits are used first and reset each day without rolling over. ${CHECKOUT_TAX_NOTICE}`,
+            text: `The Welcome Pack adds 2,000 permanent credits for $9.99. Pro includes 2,000 credits a day for $29.90 a month with automatic renewal or $39.90 for one month without renewal. Lifetime Pro costs $188 and includes 5,000 credits a day. Daily credits are used first and reset each day without rolling over. ${CHECKOUT_TAX_NOTICE}`,
             link: { href: '#extension-pricing', label: 'View plans and pricing' },
         },
         {

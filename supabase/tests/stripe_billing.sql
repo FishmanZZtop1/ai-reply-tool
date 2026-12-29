@@ -20,9 +20,9 @@ begin
     assert not has_table_privilege('authenticated', 'public.stripe_payments', 'select');
     insert into auth.users(id, email) values (buyer, buyer || '@example.invalid'), (other_user, other_user || '@example.invalid');
 
-    perform public.fulfill_stripe_payment('evt_pack', 'cs_pack', buyer, 'credit_pack_starter', 299, now(), null, null);
-    perform public.fulfill_stripe_payment('evt_pack', 'cs_pack', buyer, 'credit_pack_starter', 299, now(), null, null);
-    perform public.fulfill_stripe_payment('evt_retry', 'cs_pack', buyer, 'credit_pack_starter', 299, now(), null, null);
+    perform public.fulfill_stripe_payment('evt_pack', 'cs_pack', buyer, 'credit_pack_starter', 999, now(), null, null);
+    perform public.fulfill_stripe_payment('evt_pack', 'cs_pack', buyer, 'credit_pack_starter', 999, now(), null, null);
+    perform public.fulfill_stripe_payment('evt_retry', 'cs_pack', buyer, 'credit_pack_starter', 999, now(), null, null);
     wallet := public.refresh_timed_credits(buyer);
     assert wallet.permanent_credits = 2500 and wallet.credits = 2500 and wallet.tier = 'free';
     assert (select count(*) from public.credit_ledger where user_id = buyer and reason = 'stripe_checkout_completed') = 1;

@@ -39,7 +39,7 @@ begin
 
     -- Unknown order, mismatched plan, or incorrect amount must not grant anything.
     begin
-        perform public.record_stripe_link_event('payment','credit_pack_starter',299,'evt_unknown',now(),gen_random_uuid(),'cs_bad',null,null,null,null);
+        perform public.record_stripe_link_event('payment','credit_pack_starter',999,'evt_unknown',now(),gen_random_uuid(),'cs_bad',null,null,null,null);
         raise exception 'accepted unknown reference';
     exception when no_data_found then null;
     end;
@@ -54,7 +54,7 @@ begin
     exception when no_data_found then null;
     end;
     begin
-        perform public.record_stripe_link_event('bind',plan,299,'evt_bad',now(),other_order,'cs_bad','cus_bad','sub_bad',null,null);
+        perform public.record_stripe_link_event('bind',plan,999,'evt_bad',now(),other_order,'cs_bad','cus_bad','sub_bad',null,null);
         raise exception 'accepted a wrong recurring price';
     exception when raise_exception then assert sqlerrm = 'BAD_SUBSCRIPTION_EVENT';
     end;
@@ -62,9 +62,9 @@ begin
     assert not exists (select from public.stripe_link_subscriptions where subscription_id = 'sub_bad');
 
     -- A repeated event or a second event for the same Checkout Session grants the pack once.
-    perform public.record_stripe_link_event('payment','credit_pack_starter',299,'evt_pack',now(),pack_order,'cs_pack',null,null,null,null);
-    perform public.record_stripe_link_event('payment','credit_pack_starter',299,'evt_pack',now(),pack_order,'cs_pack',null,null,null,null);
-    perform public.record_stripe_link_event('payment','credit_pack_starter',299,'evt_retry',now(),pack_order,'cs_pack',null,null,null,null);
+    perform public.record_stripe_link_event('payment','credit_pack_starter',999,'evt_pack',now(),pack_order,'cs_pack',null,null,null,null);
+    perform public.record_stripe_link_event('payment','credit_pack_starter',999,'evt_pack',now(),pack_order,'cs_pack',null,null,null,null);
+    perform public.record_stripe_link_event('payment','credit_pack_starter',999,'evt_retry',now(),pack_order,'cs_pack',null,null,null,null);
     assert (select permanent_credits from public.wallets where user_id = buyer) = 2500;
     assert (select count(*) from public.credit_ledger where user_id = buyer and reason = 'stripe_checkout_completed') = 1;
 
