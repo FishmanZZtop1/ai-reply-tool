@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, Suspense, lazy } from 'react'
-import { LazyMotion, MotionConfig, domAnimation, motion } from 'framer-motion'
+import { LazyMotion, MotionConfig, domAnimation, motion, useReducedMotion } from 'framer-motion'
 import Header from './components/Header'
 import Generator from './components/Generator'
 import Footer from './components/Footer'
@@ -18,7 +18,7 @@ import { useConfigOptions } from './hooks/useConfigOptions'
 import { ApiError, apiPost } from './lib/apiClient'
 import { isSupabaseConfigured } from './lib/supabaseClient'
 import { GENERATION_LIMITS } from './features/generation/schema'
-import { HOMEPAGE_DESCRIPTION, HOMEPAGE_H1, HOMEPAGE_LEAD, HOMEPAGE_TITLE } from './content/homepageCopy'
+import { HOMEPAGE_DESCRIPTION, HOMEPAGE_H1, HOMEPAGE_LEAD, HOMEPAGE_TITLE, HOMEPAGE_OG_DESCRIPTION, HOMEPAGE_TWITTER_DESCRIPTION, USE_CASE_X_URL } from './content/homepageCopy'
 
 const ProductSections = lazy(() => import('./components/ProductSections'))
 const PricingModal = lazy(() => import('./components/modals/PricingModal'))
@@ -31,14 +31,14 @@ const PENDING_INVITE_STORAGE_KEY = 'ai_reply_pending_invite_code'
 const SIGNUP_NOTICE_STORAGE_KEY_PREFIX = 'ai_reply_signup_notice_seen_'
 const PENDING_GENERATION_STORAGE_KEY = 'ai_reply_pending_generation_draft_v1'
 const PENDING_GENERATION_TTL_MS = 1000 * 60 * 60
-const USE_CASE_X_PATH = '/use-cases/how-to-manage-x-replies-with-ai'
+const USE_CASE_X_PATH = normalizePathname(USE_CASE_X_URL)
 
 const ROOT_METADATA = {
     title: HOMEPAGE_TITLE,
     description: HOMEPAGE_DESCRIPTION,
-    keywords: 'AI reply tool, ai response, AI text generator, context-aware AI, social media auto reply, customer support AI',
     ogTitle: HOMEPAGE_TITLE,
-    ogDescription: HOMEPAGE_DESCRIPTION,
+    ogDescription: HOMEPAGE_OG_DESCRIPTION,
+    twitterDescription: HOMEPAGE_TWITTER_DESCRIPTION,
     url: 'https://aireplytool.com/',
     image: 'https://aireplytool.com/icon.png',
 }
@@ -49,7 +49,7 @@ const USE_CASE_X_METADATA = {
     keywords: 'how to reply on X with AI, AI reply tool, context-aware AI response, social media engagement AI',
     ogTitle: 'How to Manage X (Twitter) Replies with AI | AI Reply Tool',
     ogDescription: 'Learn how founders and creators use context-aware AI replies to scale engagement on X without sounding robotic.',
-    url: `https://aireplytool.com${USE_CASE_X_PATH}`,
+    url: `https://aireplytool.com${USE_CASE_X_URL}`,
     image: 'https://aireplytool.com/icon.png',
 }
 
@@ -96,7 +96,8 @@ function applySeoMetadata(metadata) {
     document.title = metadata.title
     upsertCanonical(metadata.url)
     upsertMetaTag('name', 'description', metadata.description)
-    upsertMetaTag('name', 'keywords', metadata.keywords)
+    if (metadata.keywords) upsertMetaTag('name', 'keywords', metadata.keywords)
+    else document.head.querySelector('meta[name="keywords"]')?.remove()
     upsertMetaTag('property', 'og:type', 'website')
     upsertMetaTag('property', 'og:site_name', 'AI Reply Tool')
     upsertMetaTag('property', 'og:title', metadata.ogTitle)
@@ -105,7 +106,7 @@ function applySeoMetadata(metadata) {
     upsertMetaTag('property', 'og:image', metadata.image)
     upsertMetaTag('name', 'twitter:card', 'summary_large_image')
     upsertMetaTag('name', 'twitter:title', metadata.ogTitle)
-    upsertMetaTag('name', 'twitter:description', metadata.ogDescription)
+    upsertMetaTag('name', 'twitter:description', metadata.twitterDescription || metadata.ogDescription)
     upsertMetaTag('name', 'twitter:image', metadata.image)
 }
 
@@ -225,8 +226,23 @@ function App() {
 
     const auth = useAuth()
     const wallet = useWallet({ enabled: auth.isAuthenticated, userId: auth.user?.id ?? null })
-    const generator = useGenerator({ onSuccess: wallet.refreshWallet })
+    const generator = useGenerator({ onSuccess: wallet.refreshWallet, userId: auth.user?.id })
+    const reducedMotion = useReducedMotion()
     const configOptions = useConfigOptions()
+
+    useEffect(() => {
+        if (auth.loading) return
+        function showExtensionDestination() {
+            const hash = window.location.hash
+            if (hash === '#extension-pricing') setShowPricingModal(true)
+            else if (hash === '#extension-login') setShowLoginModal(!auth.isAuthenticated)
+            else return
+            window.history.replaceState(window.history.state, '', location.pathname + location.search)
+        }
+        showExtensionDestination()
+        window.addEventListener('hashchange', showExtensionDestination)
+        return () => window.removeEventListener('hashchange', showExtensionDestination)
+    }, [auth.loading, auth.isAuthenticated])
     const {
         timedCredits,
         permanentCredits,
@@ -304,6 +320,26 @@ function App() {
         const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash || ''}`
         window.history.replaceState({}, '', nextUrl)
     }, [])
+
+    // The return URL is only a hint. The wallet is updated by verified webhooks.
+    const [checkoutReturn] = useState(() => new URLSearchParams(window.location.search).get('checkout'))
+    useEffect(() => {
+        if (checkoutReturn !== 'success' && checkoutReturn !== 'cancel') return
+        const url = new URL(window.location.href)
+        url.searchParams.delete('checkout')
+        window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+        setNoticeMessage(checkoutReturn === 'cancel'
+            ? 'Checkout canceled. You can return to Pricing whenever you’re ready.'
+            : 'Thanks for checking out. Your credits will update once payment is confirmed.')
+    }, [checkoutReturn])
+
+    const { refreshWallet } = wallet
+    useEffect(() => {
+        if (checkoutReturn !== 'success' || !auth.isAuthenticated) return
+        // useWallet already refreshes at sign-in. Allow time for Stripe's webhook.
+        const timer = setTimeout(refreshWallet, 3500)
+        return () => clearTimeout(timer)
+    }, [auth.isAuthenticated, checkoutReturn, refreshWallet])
 
     useEffect(() => {
         if (!noticeMessage) {
@@ -384,7 +420,7 @@ function App() {
             return { ok: false, reason: 'unauthorized' }
         }
 
-        if ((totalCredits ?? 0) < GENERATION_LIMITS.creditsPerRequest) {
+        if (!generator.isPending(config) && (totalCredits ?? 0) < GENERATION_LIMITS.creditsPerRequest) {
             setShowPricingModal(true)
             if (trigger === 'resume') {
                 setNoticeMessage('Login successful, but you need more credits to generate this reply.')
@@ -474,13 +510,6 @@ function App() {
         } catch (error) {
             if (error instanceof ApiError && error.status === 401) {
                 setShowLoginModal(true)
-            }
-            if (
-                error instanceof ApiError
-                && error.code === 'creem_checkout_forbidden'
-            ) {
-                setCheckoutError('Payment is temporarily unavailable (Creem 403). We are fixing provider credentials/mode now. Please retry in a few minutes.')
-                return
             }
             setCheckoutError(error.message)
         } finally {
@@ -604,7 +633,6 @@ function App() {
             <MotionConfig reducedMotion="user">
                 <>
                     <CustomCursor />
-
                     <Header
                         creditSummary={{
                             timedCredits,
@@ -641,7 +669,7 @@ function App() {
                                 <>
                                     {!isSupabaseConfigured && (
                                         <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 px-4 py-3 text-sm">
-                                            Supabase is not configured. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+                                            Reply generation is unavailable in this preview. You can still explore the settings and examples.
                                         </div>
                                     )}
 
@@ -652,15 +680,13 @@ function App() {
                                     )}
 
                                     {!!noticeMessage && (
-                                        <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 px-4 py-3 text-sm">
+                                        <div role="status" className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 px-4 py-3 text-sm">
                                             {noticeMessage}
                                         </div>
                                     )}
 
                                     <div className="text-center mb-12">
-                                        <span className="label-aurora mb-4 inline-block">
-                                            AI Reply
-                                        </span>
+                                        <span className="label-aurora mb-4 inline-block">AI Reply</span>
                                         <h1 className="heading-aurora text-4xl sm:text-5xl font-bold mb-5">
                                             {HOMEPAGE_H1}
                                         </h1>
@@ -670,11 +696,12 @@ function App() {
                                     </div>
 
                                     <motion.div
-                                        initial={{ opacity: 0, y: 40 }}
+                                        initial={reducedMotion ? false : { opacity: 0, y: 40 }}
                                         animate={{ opacity: 1, y: 0 }}
-                                        transition={{ delay: 0.25, type: 'spring', ...springs.smooth }}
+                                        transition={{ delay: reducedMotion ? 0 : 0.25, type: 'spring', ...springs.smooth }}
                                     >
                                         <Generator
+                                            signedIn={auth.isAuthenticated}
                                             onGenerate={handleGenerate}
                                             results={generator.results}
                                             isLoading={generator.isLoading}

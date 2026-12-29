@@ -11,7 +11,7 @@ export class ApiError extends Error {
 }
 
 function buildFunctionUrl(path, queryParams) {
-    const baseUrl = import.meta.env.VITE_SUPABASE_URL
+    const baseUrl = import.meta.env.VITE_SUPABASE_URL.replace(/\/+$/, '')
     const normalizedPath = path.replace(/^\/+/, '')
     const url = new URL(`${baseUrl}/functions/v1/${normalizedPath}`)
 
@@ -27,16 +27,19 @@ function buildFunctionUrl(path, queryParams) {
     return url.toString()
 }
 
-async function getAccessToken() {
+async function getAccessToken(expectedUserId) {
     if (!supabase) {
         return null
     }
 
     const { data } = await supabase.auth.getSession()
+    if (expectedUserId && data.session?.user?.id !== expectedUserId) {
+        throw new ApiError('Sign in with the original account to continue.', { status: 401, code: 'session_changed' })
+    }
     return data.session?.access_token ?? null
 }
 
-async function request(path, { method = 'GET', body, auth = true, queryParams, timeoutMs = 15000 } = {}) {
+async function request(path, { method = 'GET', body, auth = true, queryParams, expectedUserId, timeoutMs = 15000 } = {}) {
     assertSupabaseConfigured()
 
     const controller = new AbortController()
@@ -48,7 +51,7 @@ async function request(path, { method = 'GET', body, auth = true, queryParams, t
         }
 
         if (auth) {
-            const token = await getAccessToken()
+            const token = await getAccessToken(expectedUserId)
             if (!token) {
                 throw new ApiError('Authentication required.', {
                     status: 401,

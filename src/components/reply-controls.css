@@ -1,0 +1,177 @@
+.reply-button {
+    height: auto;
+    min-height: 40px;
+    max-width: 100%;
+    padding: 10px 20px;
+    border: 0;
+    border-radius: var(--radius-aurora-pill, 9999px);
+    background: var(--color-gray-100, #f3f4f6);
+    color: var(--color-gray-600, #4a5565);
+    font: 500 .875rem/1.25rem var(--font-aurora-body, Inter, -apple-system, system-ui, sans-serif);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 5%);
+    transition: none;
+}
+
+.reply-button .mantine-Button-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: inherit;
+}
+
+.reply-button:is([aria-pressed=true],.reply-login,.reply-generate) {
+    color: white;
+    background: linear-gradient(to right, var(--color-aurora-accent, #e413a2), #ff789a);
+    box-shadow: 0 4px 16px rgb(228 19 162 / 35%), 0 0 0 2px rgb(228 19 162 / 15%);
+}
+
+.reply-button.reply-login {
+    padding-block: 8px;
+    min-height: 36px;
+    font-weight: 600;
+    box-shadow: 0 4px 14px rgb(228 19 162 / 30%);
+}
+
+.reply-button.reply-generate {
+    padding-block: 16px;
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 600;
+    border-radius: var(--radius-aurora-md, 12px);
+    box-shadow: 0 8px 24px rgb(228 19 162 / 35%);
+}
+
+.reply-generate:disabled:not([aria-busy=true]) { opacity: .5; }
+.reply-button:focus-visible, .reply-switch input:focus-visible + .mantine-Switch-track {
+    outline: 2px solid #980969;
+    outline-offset: 3px;
+}
+
+.reply-input .mantine-Textarea-label, .reply-choices legend {
+    display: block;
+    font: 700 .75rem/1rem var(--font-aurora-body, Inter, -apple-system, system-ui, sans-serif);
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    margin-bottom: 12px;
+    color: #606b7c;
+}
+
+.reply-input .mantine-Textarea-input {
+    border: 1px solid var(--color-gray-200, #e5e7eb);
+    border-radius: var(--radius-aurora-md, 12px);
+    padding: 16px;
+    font: 400 .875rem/1.25rem var(--font-aurora-body, Inter, -apple-system, system-ui, sans-serif);
+    height: 112px;
+    background: white;
+    color: var(--color-aurora-text, #111827);
+    transition: box-shadow .15s, border-color .15s;
+}
+
+.reply-notes .mantine-Textarea-input { height: 80px; }
+.reply-input textarea::placeholder { color: #636d7c; }
+.reply-input .mantine-Textarea-input:focus {
+    border-color: #be1087;
+    box-shadow: 0 0 0 4px rgb(228 19 162 / 10%);
+}
+
+.reply-switch .mantine-Switch-track {
+    height: 32px;
+    width: 56px;
+    min-width: 56px;
+    background: var(--color-gray-300, #d1d5dc);
+    border: 0;
+    box-shadow: inset 0 2px 4px rgb(0 0 0 / 10%);
+    cursor: pointer;
+}
+
+.reply-switch .mantine-Switch-thumb {
+    width: 24px;
+    height: 24px;
+    border: 0;
+    inset-inline-start: 4px;
+    background: white;
+    box-shadow: var(--shadow-aurora-md, 0 4px 6px -1px rgb(0 0 0 / 10%));
+    transition: transform .22s var(--ease-spring-fast, cubic-bezier(.34, 1.56, .64, 1));
+}
+
+.reply-switch input:checked + .mantine-Switch-track {
+    background: linear-gradient(to right, var(--color-aurora-accent, #e413a2), #ff789a);
+    box-shadow: 0 4px 14px rgb(228 19 162 / 40%), 0 0 0 2px rgb(228 19 162 / 15%);
+}
+
+.reply-switch input:checked + .mantine-Switch-track .mantine-Switch-thumb { transform: translateX(24px); }
+.reply-switch .mantine-Switch-body { align-items: center; }
+.reply-switch .mantine-Switch-label {
+    padding-left: 16px;
+    font: 500 .875rem/1.25rem var(--font-aurora-body, Inter, -apple-system, system-ui, sans-serif);
+    color: var(--color-gray-600, #4a5565);
+    cursor: pointer;
+}
+.reply-switch:has(:checked) .mantine-Switch-label { color: #ab0b76; }
+
+.reply-composer {
+    background: white;
+    border: 1px solid rgb(0 0 0 / 4%);
+    box-shadow: 0 8px 40px rgb(0 0 0 / 8%);
+}
+.reply-settings { background: #f8f8fa; border-radius: 24px 24px 0 0; }
+@media (min-width: 64rem) {
+    .reply-settings { border-radius: 24px 0 0 24px; }
+}
+.reply-radio .reply-chip { min-width: 72px; box-shadow: none; }
+.reply-choices .mantine-Button-section { margin-right: 3px; }
+.reply-choices .mantine-TextInput-input:focus {
+    border-color: #be1087;
+    box-shadow: 0 0 0 3px rgb(228 19 162 / 10%);
+}
+.reply-choices .mantine-TextInput-input::placeholder { color: #636d7c; }
+
+.reply-fields { display: grid; grid-template-columns: minmax(0,1fr); gap: 20px; overflow-wrap: anywhere; }
+.reply-fields .reply-input { margin-bottom: 7px; }
+.reply-result {
+    background: rgb(255 255 255 / 80%);
+    box-shadow: 0 4px 20px rgb(0 0 0 / 6%);
+    border-left: 4px solid var(--color-pink-500, #ec4899);
+    border-radius: var(--radius-aurora-md, 12px);
+    font-size: .875rem;
+    line-height: 1.625;
+    color: var(--color-gray-700, #364153);
+    padding: 20px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.reply-fields .reply-result { padding-right: 64px; }
+.reply-fields .reply-copy { position: absolute; top: 12px; right: 12px; }
+.reply-fields .mantine-ActionIcon-root { color: var(--color-gray-600, #4a5565); }
+.reply-fields .mantine-ActionIcon-root:disabled { opacity: .5; }
+.reply-fields small:empty { display: none; }
+.reply-storage {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    font-size: .875rem;
+    color: var(--color-gray-600, #4a5565);
+}
+.reply-storage a { text-decoration: underline; }
+.reply-storage button { flex-shrink: 0; }
+
+@media (max-width: 36rem) {
+    .reply-storage { flex-wrap: wrap; justify-content: flex-end; }
+    .reply-input .mantine-Textarea-input { font-size: 1rem; }
+    .reply-notes .mantine-Textarea-input { height: 96px; }
+}
+
+.reply-header button:focus-visible { outline: 2px solid #980969; outline-offset: 2px; }
+.reply-header .mantine-TextInput-input:read-only { background: var(--color-gray-100, #f3f4f6); }
+.reply-header .mantine-TextInput-input::placeholder { color: #606b7c; }
+
+.reply-loading-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.reply-loading-dots { display: flex; gap: 6px; padding-block: 8px; }
+.reply-loading-dots > span { width: 8px; height: 8px; border-radius: 50%; background: white; }
+.reply-switch:has(:disabled) { opacity: .65; }
+.reply-switch:has(:disabled) :is(.mantine-Switch-track, .mantine-Switch-label) { cursor: not-allowed; }

@@ -8,23 +8,25 @@
  */
 
 import { memo, useState, useEffect, useRef } from 'react'
-import { motion, AnimatePresence, useMotionValue, useSpring } from 'framer-motion'
+import { motion, AnimatePresence, useMotionValue, useSpring, useReducedMotion } from 'framer-motion'
 import { modalBackdrop, modalContent, springs } from '../../motion/config'
+import { UnstyledButton } from '@mantine/core'
+import { CHECKOUT_TAX_NOTICE } from '../../content/homepageCopy'
+import { useDialogFocus } from './useDialogFocus'
 
 // 3D Tilt Card for pricing
-function PricingCard({ children, className, isPopular, ...props }) {
+function PricingCard({ children, className, isPopular, style }) {
     const ref = useRef(null)
+    const reduced = useReducedMotion()
 
     const rotateX = useMotionValue(0)
     const rotateY = useMotionValue(0)
-    const sheenX = useMotionValue(50)
-    const sheenY = useMotionValue(50)
 
     const springRotateX = useSpring(rotateX, { stiffness: 300, damping: 30 })
     const springRotateY = useSpring(rotateY, { stiffness: 300, damping: 30 })
 
     const handleMouseMove = (e) => {
-        if (!ref.current) return
+        if (reduced || !ref.current) return
         const rect = ref.current.getBoundingClientRect()
         const centerX = rect.left + rect.width / 2
         const centerY = rect.top + rect.height / 2
@@ -33,8 +35,6 @@ function PricingCard({ children, className, isPopular, ...props }) {
 
         rotateY.set(percentX * 6)
         rotateX.set(-percentY * 6)
-        sheenX.set(((e.clientX - rect.left) / rect.width) * 100)
-        sheenY.set(((e.clientY - rect.top) / rect.height) * 100)
     }
 
     const handleMouseLeave = () => {
@@ -45,10 +45,11 @@ function PricingCard({ children, className, isPopular, ...props }) {
     return (
         <motion.div
             ref={ref}
-            className={`relative rounded-2xl p-6 cursor-pointer overflow-hidden ${className}`}
+            className={`relative rounded-2xl p-4 sm:p-6 overflow-hidden ${className}`}
             onMouseMove={handleMouseMove}
             onMouseLeave={handleMouseLeave}
             style={{
+                ...style,
                 rotateX: springRotateX,
                 rotateY: springRotateY,
                 transformStyle: 'preserve-3d',
@@ -61,9 +62,9 @@ function PricingCard({ children, className, isPopular, ...props }) {
                     : '0 25px 50px rgba(0, 0, 0, 0.15), 0 0 0 2px rgba(228, 19, 162, 0.2)'
             }}
             transition={{ type: 'spring', stiffness: 300, damping: 25 }}
-            {...props}
         >
             {children}
+            <p className="mt-3 text-center text-xs text-gray-600">{CHECKOUT_TAX_NOTICE}</p>
             {/* Sheen overlay */}
             <div
                 className="absolute inset-0 pointer-events-none rounded-2xl opacity-0 hover:opacity-100 transition-opacity duration-300"
@@ -76,6 +77,7 @@ function PricingCard({ children, className, isPopular, ...props }) {
 }
 
 const PricingModal = memo(function PricingModal({ isOpen, onClose, onCheckout, checkoutLoadingPlan, checkoutError = '' }) {
+    const dialog = useDialogFocus(isOpen, onClose)
     const [monthlyType, setMonthlyType] = useState('subscription')
     const [countdown, setCountdown] = useState({ days: 14, hours: 23, minutes: 59, seconds: 59 })
 
@@ -114,7 +116,9 @@ const PricingModal = memo(function PricingModal({ isOpen, onClose, onCheckout, c
 
                     {/* Modal Content */}
                     <motion.div
-                        className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl p-8"
+                        {...dialog}
+                        aria-labelledby="pricing-dialog-title"
+                        className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl p-4 sm:p-8"
                         style={{
                             background: 'linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.9) 100%)',
                             boxShadow: '0 25px 80px rgba(0,0,0,0.15)',
@@ -126,7 +130,7 @@ const PricingModal = memo(function PricingModal({ isOpen, onClose, onCheckout, c
                         exit="exit"
                     >
                         {/* Close Button */}
-                        <motion.button
+                        <UnstyledButton component={motion.button}
                             onClick={onClose}
                             aria-label="Close pricing modal"
                             className="absolute top-5 right-5 w-10 h-10 flex items-center justify-center rounded-xl text-gray-400 hover:text-gray-600 hover:bg-gray-100"
@@ -137,7 +141,7 @@ const PricingModal = memo(function PricingModal({ isOpen, onClose, onCheckout, c
                             <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
                                 <path d="M18 6L6 18M6 6l12 12" />
                             </svg>
-                        </motion.button>
+                        </UnstyledButton>
 
                         {/* Title */}
                         <motion.div
@@ -147,7 +151,7 @@ const PricingModal = memo(function PricingModal({ isOpen, onClose, onCheckout, c
                             transition={{ delay: 0.1, type: 'spring', ...springs.smooth }}
                         >
                             <span className="text-xs font-bold uppercase tracking-widest text-[#E413A2] mb-3 block">Pricing</span>
-                            <h2 className="text-3xl font-bold text-gray-900">Choose Your Plan</h2>
+                            <h2 id="pricing-dialog-title" className="text-3xl font-bold text-gray-900">Choose Your Plan</h2>
                         </motion.div>
 
                         {checkoutError && (
@@ -204,10 +208,10 @@ const PricingModal = memo(function PricingModal({ isOpen, onClose, onCheckout, c
                                         </li>
                                     </ul>
 
-                                    <motion.button
+                                    <UnstyledButton component={motion.button}
                                         onClick={() => onCheckout?.('credit_pack_starter')}
-                                        disabled={checkoutLoadingPlan === 'credit_pack_starter'}
-                                        className="w-full py-3 rounded-xl font-semibold text-sm border border-gray-200 text-gray-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                                        disabled={Boolean(checkoutLoadingPlan)}
+                                        className="w-full text-center py-3 rounded-xl font-semibold text-sm border border-gray-200 text-gray-700 disabled:opacity-60 disabled:cursor-not-allowed"
                                         whileHover={{
                                             scale: 1.02,
                                             borderColor: 'rgba(228, 19, 162, 0.5)',
@@ -217,7 +221,7 @@ const PricingModal = memo(function PricingModal({ isOpen, onClose, onCheckout, c
                                         transition={{ type: 'spring', stiffness: 400, damping: 25 }}
                                     >
                                         {checkoutLoadingPlan === 'credit_pack_starter' ? 'Redirecting...' : 'Buy Now'}
-                                    </motion.button>
+                                    </UnstyledButton>
                                 </PricingCard>
                             </motion.div>
 
@@ -251,26 +255,30 @@ const PricingModal = memo(function PricingModal({ isOpen, onClose, onCheckout, c
                                     {/* Toggle */}
                                     <div className="flex justify-center mb-4">
                                         <div className="inline-flex p-1 bg-white/80 rounded-full shadow-sm">
-                                            <motion.button
+                                            <UnstyledButton component={motion.button}
+                                                disabled={Boolean(checkoutLoadingPlan)}
+                                                aria-pressed={monthlyType === 'subscription'}
                                                 onClick={() => setMonthlyType('subscription')}
-                                                className={`px-4 py-2 rounded-full text-xs font-semibold ${monthlyType === 'subscription'
+                                                className={`px-2 sm:px-4 py-2 rounded-full text-xs font-semibold ${monthlyType === 'subscription'
                                                     ? 'bg-gradient-to-r from-[#E413A2] to-[#FF789A] text-white shadow-md'
                                                     : 'text-gray-500'}`}
                                                 whileHover={{ scale: 1.02 }}
                                                 whileTap={{ scale: 0.98 }}
                                             >
                                                 Auto-renewal
-                                            </motion.button>
-                                            <motion.button
+                                            </UnstyledButton>
+                                            <UnstyledButton component={motion.button}
+                                                disabled={Boolean(checkoutLoadingPlan)}
+                                                aria-pressed={monthlyType === 'single'}
                                                 onClick={() => setMonthlyType('single')}
-                                                className={`px-4 py-2 rounded-full text-xs font-semibold ${monthlyType === 'single'
+                                                className={`px-2 sm:px-4 py-2 rounded-full text-xs font-semibold ${monthlyType === 'single'
                                                     ? 'bg-gradient-to-r from-[#E413A2] to-[#FF789A] text-white shadow-md'
                                                     : 'text-gray-500'}`}
                                                 whileHover={{ scale: 1.02 }}
                                                 whileTap={{ scale: 0.98 }}
                                             >
                                                 No renewal
-                                            </motion.button>
+                                            </UnstyledButton>
                                         </div>
                                     </div>
 
@@ -285,7 +293,7 @@ const PricingModal = memo(function PricingModal({ isOpen, onClose, onCheckout, c
                                             ${monthlyType === 'subscription' ? '29.9' : '39.9'}
                                         </motion.div>
                                         <div className="text-xs text-gray-500 mt-1">
-                                            {monthlyType === 'subscription' ? 'Cancel anytime' : '/month'}
+                                            {monthlyType === 'subscription' ? 'Per month · Cancel anytime' : 'One month · No renewal'}
                                         </div>
                                     </div>
 
@@ -304,10 +312,10 @@ const PricingModal = memo(function PricingModal({ isOpen, onClose, onCheckout, c
                                         </li>
                                     </ul>
 
-                                    <motion.button
+                                    <UnstyledButton component={motion.button}
                                         onClick={() => onCheckout?.(monthlyType === 'subscription' ? 'monthly_pro_auto' : 'monthly_pro_once')}
-                                        disabled={checkoutLoadingPlan === (monthlyType === 'subscription' ? 'monthly_pro_auto' : 'monthly_pro_once')}
-                                        className="w-full py-3 rounded-xl font-semibold text-sm bg-gradient-to-r from-[#E413A2] to-[#FF789A] text-white disabled:opacity-60 disabled:cursor-not-allowed"
+                                        disabled={Boolean(checkoutLoadingPlan)}
+                                        className="w-full text-center py-3 rounded-xl font-semibold text-sm bg-gradient-to-r from-[#E413A2] to-[#FF789A] text-white disabled:opacity-60 disabled:cursor-not-allowed"
                                         whileHover={{
                                             scale: 1.02,
                                             boxShadow: '0 12px 32px rgba(228, 19, 162, 0.4)'
@@ -318,8 +326,8 @@ const PricingModal = memo(function PricingModal({ isOpen, onClose, onCheckout, c
                                     >
                                         {checkoutLoadingPlan === (monthlyType === 'subscription' ? 'monthly_pro_auto' : 'monthly_pro_once')
                                             ? 'Redirecting...'
-                                            : 'Subscribe Now'}
-                                    </motion.button>
+                                            : monthlyType === 'subscription' ? 'Subscribe Now' : 'Buy One Month'}
+                                    </UnstyledButton>
                                 </PricingCard>
                             </motion.div>
 
@@ -378,10 +386,10 @@ const PricingModal = memo(function PricingModal({ isOpen, onClose, onCheckout, c
                                         </li>
                                     </ul>
 
-                                    <motion.button
+                                    <UnstyledButton component={motion.button}
                                         onClick={() => onCheckout?.('lifetime_pro')}
-                                        disabled={checkoutLoadingPlan === 'lifetime_pro'}
-                                        className="w-full py-3 rounded-xl font-semibold text-sm bg-gradient-to-r from-amber-500 to-orange-500 text-white disabled:opacity-60 disabled:cursor-not-allowed"
+                                        disabled={Boolean(checkoutLoadingPlan)}
+                                        className="w-full text-center py-3 rounded-xl font-semibold text-sm bg-gradient-to-r from-amber-500 to-orange-500 text-white disabled:opacity-60 disabled:cursor-not-allowed"
                                         whileHover={{
                                             scale: 1.02,
                                             boxShadow: '0 12px 32px rgba(251, 146, 60, 0.4)'
@@ -391,7 +399,7 @@ const PricingModal = memo(function PricingModal({ isOpen, onClose, onCheckout, c
                                         style={{ boxShadow: '0 8px 24px rgba(251, 146, 60, 0.3)' }}
                                     >
                                         {checkoutLoadingPlan === 'lifetime_pro' ? 'Redirecting...' : '🎉 Get Lifetime Access'}
-                                    </motion.button>
+                                    </UnstyledButton>
                                 </PricingCard>
                             </motion.div>
                         </div>

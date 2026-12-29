@@ -1,3 +1,5 @@
+import { USE_CASE_X_URL } from '../content/homepageCopy'
+
 export default function Footer() {
     const privacyUrl = import.meta.env.VITE_TERMLY_PRIVACY_URL || '/privacy-policy.html'
     const termsUrl = import.meta.env.VITE_TERMLY_TERMS_URL || '/terms-of-service.html'
@@ -51,7 +53,7 @@ export default function Footer() {
                             Contact Team: hello@aireplytool.com
                         </a>
                         <a
-                            href="/use-cases/how-to-manage-x-replies-with-ai"
+                            href={USE_CASE_X_URL}
                             className="text-sm text-gray-500 hover:text-pink-600 transition-colors"
                         >
                             Use Case: X Replies with AI

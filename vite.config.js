@@ -7,8 +7,12 @@ const PRERENDER_START = '<!--homepage-prerender-start-->'
 const PRERENDER_END = '<!--homepage-prerender-end-->'
 
 function prerenderHomepagePlugin() {
+    let storeUrl
     return {
         name: 'prerender-homepage',
+        configResolved(config) {
+            storeUrl = config.env.VITE_CHROME_WEB_STORE_URL
+        },
         transformIndexHtml: {
             order: 'pre',
             handler(html) {
@@ -18,7 +22,7 @@ function prerenderHomepagePlugin() {
                     throw new Error('index.html is missing homepage prerender markers')
                 }
 
-                const article = renderPrerenderedHomeHtml()
+                const article = renderPrerenderedHomeHtml(storeUrl)
                 return `${html.slice(0, startAt + PRERENDER_START.length)}${article}${html.slice(endAt)}`
             },
         },
