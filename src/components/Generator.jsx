@@ -1,8 +1,10 @@
 import { useState, useCallback, memo } from 'react'
+import { fallbackOptions, optionLabel } from '../features/generation/options'
 import ConfigPanel from './ConfigPanel'
 import ContentPanel from './ContentPanel'
 
 const Generator = memo(function Generator({
+    page,
     signedIn,
     onGenerate,
     results,
@@ -12,12 +14,12 @@ const Generator = memo(function Generator({
     historyEntries,
 }) {
     const [config, setConfig] = useState({
-        scene: '',
+        scene: (optionCatalog?.scenes ?? fallbackOptions.scenes).find(item => optionLabel(item) === page?.scene) ?? '',
         role: '',
         style: '',
         styleCustom: '',
         length: 'Shorter',
-        variations: '3',
+        variations: page?.scene ? String(page.replies.length) : '3',
         emoji: true,
         message: '',
         notes: '',

@@ -1,3 +1,4 @@
+import { X_PATH, pages } from './replyPages.js'
 import { countVisibleWords, extractVisibleBodyText } from './visibleText.js'
 
 export const HOMEPAGE_TITLE = 'AI Response Generator for Emails & Texts | AI Reply Tool'
@@ -5,8 +6,8 @@ export const HOMEPAGE_DESCRIPTION = 'Paste a text or email into our AI response 
 export const HOMEPAGE_OG_DESCRIPTION = 'Turn emails, texts, and conversations into personalized replies with AI. Choose your tone and compare up to 5 drafts.'
 export const HOMEPAGE_TWITTER_DESCRIPTION = 'Generate personalized AI replies for emails, texts, and social media conversations.'
 export const HOMEPAGE_H1 = 'AI Response Generator'
-export const HOMEPAGE_LEAD = 'Paste any conversation and generate personalized replies for emails, text messages, and social media. Choose your tone, length, and style.'
-export const USE_CASE_X_URL = '/use-cases/how-to-manage-x-replies-with-ai/'
+export const HOMEPAGE_LEAD = 'Paste a message like “Can we meet at 7 instead?” Choose a friendly tone and set Variations to 5 to compare five drafts.'
+export const USE_CASE_X_URL = X_PATH
 
 export const HOW_TO = {
     heading: 'How to Use Our AI Reply Generator',
@@ -66,7 +67,7 @@ export const EXAMPLES = {
             replies: [
                 { tone: 'Enthusiastic', sender: 'a stranger', text: 'Thanks! I started with a tiny weekend project and shared what I learned each week. Happy to point you to my first post!' },
             ],
-            link: { href: USE_CASE_X_URL, label: 'How to manage X replies with AI' },
+            link: { href: USE_CASE_X_URL, label: 'X (Twitter) reply templates' },
         },
     ],
 }
@@ -92,10 +93,10 @@ export const BENEFITS = {
 }
 
 export const EXTENSION = {
-    heading: 'AI Reply Tool for Chrome',
-    text: 'Draft replies in Gmail, Outlook on the web, LinkedIn, WhatsApp Web, and Slack in your browser. Review the draft, insert it into the conversation, and send it yourself.',
+    heading: 'Try the Chrome extension wherever you reply',
+    text: 'Open AI Reply from an email or chat, or use the side panel. Choose your role, tone, length and thinking mode. Edit, rewrite, copy or insert a draft, then send it yourself. The extension keeps your last 20 replies on this device.',
     pending: 'Chrome Web Store listing coming soon',
-    action: 'View in Chrome Web Store',
+    action: 'Install from Chrome Web Store',
 }
 
 export function chromeStoreUrl(value) {
@@ -170,7 +171,7 @@ export const FINAL_CTA = {
     action: 'Generate Your Reply',
 }
 
-function escapeHtml(value) {
+export function escapeHtml(value) {
     return String(value)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
@@ -215,6 +216,8 @@ export function renderPrerenderedHomeHtml(storeUrl) {
         listing
             ? `<a href="${escapeHtml(listing)}" target="_blank" rel="noopener noreferrer">${EXTENSION.action}</a>`
             : `<p>${EXTENSION.pending}</p>`,
+        '<p>Gmail, Outlook, LinkedIn, WhatsApp Web and Slack share your website account and credits. Each generation or rewrite costs 100 credits.</p>',
+        renderRelatedLinks(),
         renderItems(FAQ),
         '<p id="extension-pricing">Enable JavaScript to open the pricing options.</p>',
         `<h2>${escapeHtml(FINAL_CTA.heading)}</h2><p>${escapeHtml(FINAL_CTA.text)}</p>`,
@@ -227,4 +230,11 @@ export function renderPrerenderedHomeHtml(storeUrl) {
 export function prerenderedHomeWordCount() {
     const html = `<!DOCTYPE html><html><body>${renderPrerenderedHomeHtml()}</body></html>`
     return countVisibleWords(extractVisibleBodyText(html))
+}
+
+export function renderRelatedLinks(current) {
+    return '<nav><h2>Related tools, templates and guides</h2>' +
+        (current ? '<a href="/">AI Response Generator</a> ' : '') +
+        pages.filter(page => page !== current).map(page =>
+            renderLink({ href: page.path, label: page.heading })).join('') + '</nav>'
 }

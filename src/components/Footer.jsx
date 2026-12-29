@@ -56,7 +56,7 @@ export default function Footer() {
                             href={USE_CASE_X_URL}
                             className="text-sm text-gray-500 hover:text-pink-600 transition-colors"
                         >
-                            Use Case: X Replies with AI
+                            X (Twitter) Reply Templates
                         </a>
                     </nav>
                 </div>
