@@ -13,7 +13,7 @@ describe('pricing dialog', () => {
         const text = extractVisibleBodyText(`<body>${renderPricing()}</body>`)
         expect(text).toContain('500 free credits once')
         expect(text).toContain('100 credits for up to 5 drafts')
-        expect(text).toMatch(/Welcome Pack.*\$2\.99.*2,000 permanent credits.*20 generations in total/)
+        expect(text).toMatch(/Welcome Pack.*\$9\.99.*2,000 permanent credits.*20 generations in total/)
         expect(text).toMatch(/Pro Membership.*\$29\.90.*Renews every month.*2,000 credits per day/)
         expect(text).toMatch(/Lifetime Pro.*\$188.*5,000 credits per day.*50 generations per day/)
         expect(text).toContain('midnight UTC')

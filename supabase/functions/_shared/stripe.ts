@@ -1,6 +1,6 @@
 export const stripeApp = 'aireplytool'
 const plans = {
-  credit_pack_starter: { cents: 299, mode: 'payment' },
+  credit_pack_starter: { cents: 999, mode: 'payment' },
   monthly_pro_auto: { cents: 2990, mode: 'subscription' },
   monthly_pro_once: { cents: 3990, mode: 'payment' },
   lifetime_pro: { cents: 18800, mode: 'payment' },

@@ -14,9 +14,13 @@ Deno.serve(async (request) => {
 
   try {
     const user = await requireUser(request)
-    const body = await readJsonBody<{ plan_code?: string }>(request)
+    const body = await readJsonBody<{ plan_code?: string, expected_pack_cents?: number }>(request)
     const plan = stripePlan(body?.plan_code)
     if (!plan) return errorResponse('Invalid plan code.', 400, 'invalid_plan')
+
+    if (plan.code === 'credit_pack_starter' && body.expected_pack_cents !== plan.cents) {
+      return errorResponse('The Welcome Pack price changed. Refresh the page to review it.', 409, 'price_changed')
+    }
 
     const link = paymentLink(plan)
     const admin = createAdminClient()

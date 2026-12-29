@@ -13,7 +13,7 @@ Pair a dedicated Stripe sandbox with a separate Supabase test project. Configure
 
 | Supabase secret | Plan code | Before tax | Entitlement |
 | --- | --- | --- | --- |
-| `STRIPE_PRICE_ID_CREDIT_PACK_STARTER` | `credit_pack_starter` | $2.99 once | 2,000 permanent credits |
+| `STRIPE_PRICE_ID_CREDIT_PACK_STARTER` | `credit_pack_starter` | $9.99 once | 2,000 permanent credits |
 | `STRIPE_PRICE_ID_MONTHLY_PRO_AUTO` | `monthly_pro_auto` | $29.90 monthly | 2,000 daily credits through the paid period |
 | `STRIPE_PRICE_ID_MONTHLY_PRO_ONCE` | `monthly_pro_once` | $39.90 once | 2,000 daily credits for one calendar month |
 | `STRIPE_PRICE_ID_LIFETIME_PRO` | `lifetime_pro` | $188.00 once | 5,000 daily credits for life |
@@ -57,3 +57,5 @@ left join public.stripe_payments p on p.payment_id = c.invoice_id
 where c.paid_at < now() - interval '15 minutes'
   and c.period_end > now() and p.payment_id is null;
 ```
+
+The website sends `expected_pack_cents: 999` for the Welcome Pack. A stale or missing quote must return 409 before an order is created. Roll out the matching Stripe Price and Payment Link together with the database migration and both billing functions. Reconcile old sessions before retiring the previous link.

@@ -133,7 +133,7 @@ const PricingModal = memo(function PricingModal({ isOpen, onClose, onCheckout, c
                         className="bg-white/80 border-gray-200 shadow-[0_4px_20px_rgba(0,0,0,0.04)]"
                         icon="💎" title="Welcome Pack"
                         terms="For occasional replies"
-                        price="$2.99" billing="One-time purchase"
+                        price="$9.99" billing="One-time purchase"
                         features={['2,000 permanent credits', '20 generations in total', 'Unused credits never expire']}
                         plan="credit_pack_starter" action="Buy Now"
                         actionClass="border border-gray-300 text-gray-700 hover:border-[#ab0b76]"
