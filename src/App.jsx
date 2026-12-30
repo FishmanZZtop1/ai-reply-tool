@@ -11,6 +11,7 @@ import { pageForPath, pageMetadata } from './content/replyPages'
 import SimpleBackground from './components/SimpleBackground'
 import { CustomCursor } from './motion/Cursor'
 import { springs } from './motion/config'
+import { BILLING_HASHES, extensionPlan, rememberPlan, takePlan } from './lib/extensionBilling'
 import { useAuth } from './hooks/useAuth'
 import { useWallet } from './hooks/useWallet'
 import { useGenerator } from './hooks/useGenerator'
@@ -200,6 +201,7 @@ function App() {
     const [showCreditsModal, setShowCreditsModal] = useState(false)
     const [showProfileModal, setShowProfileModal] = useState(false)
     const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false)
+    const [pricingTarget, setPricingTarget] = useState('')
     const checkoutRequest = useRef(null)
     const [checkoutLoadingPlan, setCheckoutLoadingPlan] = useState('')
     const [checkoutError, setCheckoutError] = useState('')
@@ -224,8 +226,11 @@ function App() {
         if (auth.loading) return
         function showExtensionDestination() {
             const hash = window.location.hash
-            if (hash === '#extension-pricing') setShowPricingModal(true)
-            else if (hash === '#extension-login') setShowLoginModal(!auth.isAuthenticated)
+            const target = extensionPlan(hash)
+            if (hash === BILLING_HASHES.pricing || target) {
+                setPricingTarget(target)
+                setShowPricingModal(true)
+            } else if (hash === '#extension-login') setShowLoginModal(!auth.isAuthenticated)
             else return
             window.history.replaceState(window.history.state, '', location.pathname + location.search)
         }
@@ -249,10 +254,14 @@ function App() {
     } = wallet
 
     useEffect(() => {
-        if (auth.isAuthenticated) {
-            setShowLoginModal(false)
+        if (!auth.isAuthenticated) return
+        setShowLoginModal(false)
+        const plan = takePlan()
+        if (plan) {
+            setPricingTarget(plan)
+            setShowPricingModal(true)
         }
-    }, [auth.isAuthenticated])
+    }, [auth.isAuthenticated, auth.session?.access_token])
 
     useEffect(() => {
         const syncPath = () => {
@@ -478,6 +487,8 @@ function App() {
 
     const handleCheckout = useCallback(async (planCode) => {
         if (!auth.isAuthenticated) {
+            rememberPlan(planCode)
+            setPricingTarget('')
             setShowLoginModal(true)
             setShowPricingModal(false)
             return
@@ -505,7 +516,11 @@ function App() {
         } catch (error) {
             if (checkoutRequest.current !== request) return
             if (error instanceof ApiError && error.status === 401) {
+                rememberPlan(planCode)
+                setShowPricingModal(false)
+                setPricingTarget('')
                 setShowLoginModal(true)
+                return
             }
             setCheckoutError(error.message)
         } finally {
@@ -725,11 +740,13 @@ function App() {
                                 <PricingModal
                                     isOpen={showPricingModal}
                                     onClose={() => {
+                                        setPricingTarget('')
                                         checkoutRequest.current = null
                                         setCheckoutLoadingPlan('')
                                         setShowPricingModal(false)
                                         setCheckoutError('')
                                     }}
+                                    initialPlan={pricingTarget}
                                     onCheckout={handleCheckout}
                                     checkoutLoadingPlan={checkoutLoadingPlan}
                                     checkoutError={checkoutError}
@@ -738,7 +755,10 @@ function App() {
                             {showLoginModal && (
                                 <LoginModal
                                     isOpen={showLoginModal}
-                                    onClose={() => setShowLoginModal(false)}
+                                    onClose={() => {
+                                        rememberPlan(null)
+                                        setShowLoginModal(false)
+                                    }}
                                     onOAuthLogin={auth.signInWithOAuth}
                                     onEmailLogin={auth.signInWithEmail}
                                     onEmailOtpVerify={auth.verifyEmailOtp}

@@ -141,7 +141,7 @@ describe('Chrome Web Store listing', () => {
     const id = 'abcdefghijklmnopabcdefghijklmnop'
     const listing = `https://chromewebstore.google.com/detail/ai-reply-tool/${id}`
     it.each([
-        undefined, '', 'not a url', 'javascript:alert(1)', 'https://chromewebstore.google.com/',
+        null, '', 'not a url', 'javascript:alert(1)', 'https://chromewebstore.google.com/',
         listing.replace('https:', 'http:'), listing.replace('.com/', '.com.invalid/'),
         listing.replace('//', '//user@'), listing.replace('/detail/', '/search/'),
         listing.replace(id, 'placeholder'), listing.replace(id, 'z'.repeat(32)),
@@ -150,6 +150,16 @@ describe('Chrome Web Store listing', () => {
         const output = renderPrerenderedHomeHtml(value)
         expect(output).toContain(EXTENSION.pending)
         expect(output).not.toContain('chromewebstore.google.com')
+    })
+
+    it('defaults both static and React views to the approved public listing', () => {
+        vi.stubEnv('VITE_CHROME_WEB_STORE_URL', undefined)
+        const url = 'https://chromewebstore.google.com/detail/ai-reply-tool/bejhfgaeajbmjigaiilmogmigfobbbjm'
+        expect(chromeStoreUrl()).toBe(url)
+        expect(renderPrerenderedHomeHtml()).toContain(`href="${url}"`)
+        const react = renderToStaticMarkup(createElement(ReplyTheme, null, createElement(ProductSections)))
+        expect(react).toContain(`href="${url}"`)
+        expect(react).not.toContain(EXTENSION.pending)
     })
 
     it('renders a disabled button until a listing is configured, then a secure external link', () => {
