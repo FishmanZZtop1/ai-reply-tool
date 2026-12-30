@@ -12,7 +12,7 @@ const berry = 'bg-gradient-to-r from-[#ab0b76] to-[#c1286a] text-white'
 const fade = { duration: 0.2, ease: [0.23, 1, 0.32, 1] }
 
 function PricingCard({ title, icon, terms, price, billing, features, className, actionClass,
-    plan, action, onCheckout, checkoutLoadingPlan, lifetime = false }) {
+    plan, action, onCheckout, checkoutLoadingPlan, initialPlan, targetRef, lifetime = false }) {
     const tilt = useMediaQuery('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)')
     const rotateX = useMotionValue(0)
     const rotateY = useMotionValue(0)
@@ -25,9 +25,12 @@ function PricingCard({ title, icon, terms, price, billing, features, className, 
         rotateX.set((0.5 - (event.clientY - rect.top) / rect.height) * 8)
     }
 
+    const targeted = plan === initialPlan
     return (
         <motion.div
-            className={`flex min-w-0 flex-col rounded-2xl border p-4 sm:p-5 ${className}`}
+            ref={targeted ? targetRef : undefined}
+            role="group" aria-label={title} tabIndex={targeted ? -1 : undefined}
+            className={`flex min-w-0 flex-col rounded-2xl border p-4 sm:p-5 ${className} ${targeted ? 'scroll-mt-3 ring-2 ring-[#ab0b76] outline-none' : ''}`}
             onMouseMove={tilt ? handleMouseMove : undefined}
             onMouseLeave={() => { rotateX.set(0); rotateY.set(0) }}
             style={tilt ? { rotateX: springRotateX, rotateY: springRotateY, transformPerspective: 1000 } : undefined}
@@ -63,9 +66,10 @@ function PricingCard({ title, icon, terms, price, billing, features, className, 
     )
 }
 
-const PricingModal = memo(function PricingModal({ isOpen, onClose, onCheckout, checkoutLoadingPlan, checkoutError = '' }) {
+const PricingModal = memo(function PricingModal({ isOpen, onClose, onCheckout, checkoutLoadingPlan, checkoutError = '', initialPlan = '' }) {
     const dialog = useDialogFocus(isOpen, onClose)
-    const [autoRenew, setAutoRenew] = useState(true)
+    const [autoRenew, setAutoRenew] = useState(initialPlan !== 'monthly_pro_once')
+    const targetRef = useRef(null)
     const [keyboardOpen] = useState(() => typeof document !== 'undefined' && document.activeElement?.matches(':focus-visible'))
     const reduced = useMediaQuery('(prefers-reduced-motion: reduce)', false, { getInitialValueInEffect: false })
     const error = useRef(null)
@@ -73,8 +77,16 @@ const PricingModal = memo(function PricingModal({ isOpen, onClose, onCheckout, c
 
     // Mantine defers initial focus. Capture a fast Escape as soon as the dialog mounts.
     useLayoutEffect(() => {
-        if (isOpen) close.current?.focus({ preventScroll: true })
-    }, [isOpen])
+        if (!isOpen) return
+        const target = targetRef.current
+        // Start Tab navigation on the chosen plan. Keep the heading when all cards fit.
+        const focus = target ?? close.current
+        focus?.focus({ preventScroll: true })
+        if (target) {
+            const stacked = target.offsetTop > target.parentElement.firstElementChild.offsetTop
+            target.scrollIntoView({ block: stacked ? 'start' : 'nearest' })
+        }
+    }, [isOpen, initialPlan])
 
     useEffect(() => {
         if (checkoutLoadingPlan) close.current?.focus({ preventScroll: true })
@@ -86,7 +98,7 @@ const PricingModal = memo(function PricingModal({ isOpen, onClose, onCheckout, c
 
     if (!isOpen) return null
 
-    const checkout = { onCheckout, checkoutLoadingPlan }
+    const checkout = { onCheckout, checkoutLoadingPlan, initialPlan, targetRef }
     const listing = chromeStoreUrl(import.meta.env.VITE_CHROME_WEB_STORE_URL)
     return (
         <div className="fixed inset-0 z-[1100] flex items-center justify-center p-3 sm:p-4">

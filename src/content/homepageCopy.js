@@ -93,13 +93,14 @@ export const BENEFITS = {
 }
 
 export const EXTENSION = {
+    listing: 'https://chromewebstore.google.com/detail/ai-reply-tool/bejhfgaeajbmjigaiilmogmigfobbbjm',
     heading: 'Try the Chrome extension wherever you reply',
     text: 'Open AI Reply from an email or chat, or use the side panel. Choose your role, tone, length and thinking mode. Edit, rewrite, copy or insert a draft, then send it yourself. The extension keeps your last 20 replies on this device.',
     pending: 'Chrome Web Store listing coming soon',
     action: 'Install from Chrome Web Store',
 }
 
-export function chromeStoreUrl(value) {
+export function chromeStoreUrl(value = EXTENSION.listing) {
     if (!value) return null
     try {
         const url = new URL(value)

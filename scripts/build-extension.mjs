@@ -19,7 +19,7 @@ const website = 'https://aireplytool.com/*'
 const manifest = {
     manifest_version: 3,
     name: 'AI Reply Tool',
-    version: '1.0.0',
+    version: '1.0.1',
     description: 'Draft, refine and insert replies in Gmail, Outlook, LinkedIn, WhatsApp and Slack. Review every message before you send.',
     minimum_chrome_version: '116',
     permissions: ['storage'],

@@ -81,6 +81,11 @@ if (listing ? !chromeStoreUrl(listing[1]) || visible.includes(EXTENSION.pending)
     failures.push('expected a valid Chrome Web Store listing or a pending notice')
 }
 
+const expectedListing = chromeStoreUrl(process.env.VITE_CHROME_WEB_STORE_URL)
+if (expectedListing && listing?.[1] !== expectedListing) {
+    failures.push('the published Chrome Web Store link is missing or differs from the build configuration')
+}
+
 const sitemap = readFileSync(resolve('dist/sitemap.xml'), 'utf8')
 const urls = Array.from(sitemap.matchAll(/<loc>(.*?)<\/loc>/g), match => match[1])
 if (new Set(urls).size !== urls.length || !urls.includes(home)) failures.push('invalid sitemap URLs')

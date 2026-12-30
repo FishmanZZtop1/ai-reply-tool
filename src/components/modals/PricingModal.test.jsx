@@ -34,6 +34,14 @@ describe('pricing dialog', () => {
         }
     })
 
+    it('restores non-renewing Pro without toggling it back to a subscription', () => {
+        const html = renderPricing({ initialPlan: 'monthly_pro_once' })
+        expect(html).toContain('Buy One Month')
+        expect(html).toContain('$39.90')
+        expect(html).not.toContain('Subscribe Now')
+        expect(html).toContain('ring-[#ab0b76]')
+    })
+
     it('locks billing choices and all purchases while one checkout is pending', () => {
         const html = renderPricing({ checkoutLoadingPlan: 'monthly_pro_auto' })
         expect(html.match(/<button[^>]* disabled=""/g)).toHaveLength(5)

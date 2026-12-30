@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ActionIcon, Button } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Copy, Gift, History,
+import { Check, ChevronLeft, ChevronRight, Coins, Copy, History,
     Maximize2, Minimize2, Reply, RotateCcw, Trash2, X } from 'lucide-react'
 import { initialDraft, prepareDraft } from './draft'
 import { GENERATION_LIMITS } from '../src/features/generation/schema'
@@ -11,6 +11,7 @@ import { EmojiSwitch, GenerateButton, ReplyButton, ReplyInput } from '../src/com
 import { fadeInUp } from '../src/motion/config'
 import { Choice } from './Choice'
 import { Mark } from './Toolbar'
+import { BillingActions } from './BillingActions'
 
 const thinkingOptions = [
     { value: 'auto', label: 'Auto' }, { value: 'quick', label: 'Quick' }, { value: 'deep', label: 'Deep' },
@@ -66,6 +67,7 @@ export default function Panel({ binding, initialMode, incoming, close }) {
     const [edit, setEdit] = useState('')
     const [status, setStatus] = useState('')
     const [error, setError] = useState('')
+    const [outOfCredits, setOutOfCredits] = useState(false)
     const [busy, setBusy] = useState(false)
     const [pending, setPending] = useState(null)
     const [copied, setCopied] = useState('')
@@ -78,7 +80,12 @@ export default function Panel({ binding, initialMode, incoming, close }) {
     const current = drafts[page] || ''
     const update = change => setForm(old => ({ ...old, ...change }))
     const option = change => update({ options: { ...form.options, ...change } })
-    const resetFeedback = () => { setCopied(''); setError(''); setStatus('') }
+    const resetFeedback = () => { setCopied(''); setError(''); setStatus(''); setOutOfCredits(false) }
+
+    async function openBilling(destination) {
+        const result = await request(destination)
+        if (!result.ok) setError(result.error)
+    }
 
     useEffect(() => {
         let alive = true
@@ -126,6 +133,7 @@ export default function Panel({ binding, initialMode, incoming, close }) {
             const result = await request(pending ? 'check' : 'generate', input)
             setPending(result.pending || result.code === 'generation_pending' ? input : null)
             if (!result.ok) {
+                setOutOfCredits(result.code === 'insufficient_credits')
                 if (result.code === 'auth_required') { setNeedsLogin(true); setSignedIn(false) }
                 setError(result.error)
                 return
@@ -252,11 +260,7 @@ export default function Panel({ binding, initialMode, incoming, close }) {
             <Tool label={compact ? 'Expand editor' : 'Quick reply'} icon={compact ? Maximize2 : Minimize2} onClick={() => setCompact(!compact)}/>
             <Tool label="Close assistant" icon={X} onClick={() => close()}/>
         </header>
-        <Button className="art-offer" fullWidth leftSection={<Gift size={17}/>} rightSection={<ArrowUpRight size={16}/>}
-            variant="light" onClick={async () => {
-                const result = await request('pricing')
-                if (!result.ok) setError(result.error)
-            }}>Save $10 with Pro · $29.90/mo</Button>
+        <BillingActions onOpen={openBilling}/>
         {history ? <DraftHistory entries={history} back={closeHistory} clear={() => showHistory('clearHistory')}
             restore={item => { resetFeedback(); setForm({ ...item.input, notes: item.input.notes || '' }); showDrafts(item.replies) }}/> :
             <>
@@ -294,7 +298,11 @@ export default function Panel({ binding, initialMode, incoming, close }) {
                     {!settings && (edit.trim() || locked || needsLogin) && submit}
                 </>}
             </>}
-        {error && <div role="alert" className="art-error">{error}</div>}
+        {error && <div role="alert" className="art-error">
+            {error}
+            {outOfCredits && <Button variant="white" leftSection={<Coins size={16} aria-hidden="true"/>}
+                onClick={() => openBilling('credits')}>Buy credits</Button>}
+        </div>}
         <div className="art-status" role="status">{status}</div>
     </motion.section>
     </div>

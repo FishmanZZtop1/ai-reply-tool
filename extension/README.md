@@ -4,7 +4,7 @@ This directory contains source files. Load the compiled `extension-dist/` direct
 
 ## Build and test
 
-Use Node 24 and `npm ci` in the repository root. Set the same public `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as the website in a local environment file. Never use a privileged server key. Leave `VITE_CHROME_WEB_STORE_URL` empty until there is an approved listing. Run the preflight scripts before further development.
+Use Node 24 and `npm ci` in the repository root. Set the same public `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as the website in a local environment file. Never use a privileged server key. The website defaults to the approved listing in `src/content/homepageCopy.js`. Run the preflight scripts before further development.
 
 ```sh
 npm run gate:ui
@@ -28,6 +28,6 @@ Open `chrome://extensions` in Chrome 116 or newer, enable Developer mode and cho
 
 ## Integration boundaries
 
-The website handles the login and pricing links at `/#extension-login` and `/#extension-pricing`. Publish the matching site and updated `generate-reply` function with its shared modules before enabling the release. Older functions may ignore thinking preferences. Auto uses the existing server policy. Quick and Deep require a supported model in `_shared/reply-preferences.ts` and represent inference budgets, not guaranteed elapsed times. An unsupported model returns an actionable error before charging.
+The website handles login and legacy pricing at `/#extension-login` and `/#extension-pricing`. In 1.0.1, Subscribe opens `/#extension-subscribe` and Buy credits opens `/#extension-credits`. Both actions open the full plan comparison. After sign-in in the same tab, the site restores a recent selection without starting a payment. Only the confirmation button on the site requests a Stripe link. Store listing views and installs use the Chrome Web Store's own GA4 integration. No Analytics code runs in the extension. Publish the matching site and updated `generate-reply` function with its shared modules before enabling the release. Older functions may ignore thinking preferences. Auto uses the existing server policy. Quick and Deep require a supported model in `_shared/reply-preferences.ts` and represent inference budgets, not guaranteed elapsed times. An unsupported model returns an actionable error before charging.
 
-The store button accepts a validated HTTPS detail URL from `VITE_CHROME_WEB_STORE_URL` at website build time. Include the variable in the build environment when a real listing exists and rebuild. No web store identifier is hard-coded. Check each host with a dedicated test account and verify auth, billing, permissions, and privacy disclosures before release.
+The store button accepts a validated HTTPS detail URL from `VITE_CHROME_WEB_STORE_URL` at website build time. Leave it unset for the published listing, or set it to an empty string to disable the link. Check each host with a dedicated test account and verify auth, billing, permissions, and privacy disclosures before release.

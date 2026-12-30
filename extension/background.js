@@ -1,3 +1,4 @@
+import { BILLING_HASHES } from '../src/lib/extensionBilling.js'
 import { HOSTS } from './hosts.js'
 import { failure, generationInput, SITE } from './bridge.js'
 
@@ -138,9 +139,9 @@ async function generate({ tabId, userId }, input, checkOnly) {
 
 async function handle(message) {
     const { type } = message
-    if (type === 'login' || type === 'pricing') {
+    if (type === 'login' || Object.hasOwn(BILLING_HASHES, type)) {
         if (type === 'login') await showLogin()
-        else await tabs.create({ url: SITE + '/#extension-pricing' })
+        else await tabs.create({ url: SITE + '/' + BILLING_HASHES[type] })
         return { ok: true, signedIn: false }
     }
     const needsInput = type === 'generate' || type === 'check'
@@ -170,7 +171,7 @@ async function handle(message) {
 }
 
 runtime.onMessage.addListener((message, sender, respond) => {
-    if (!trustedHost(sender) || !['account', 'generate', 'check', 'history', 'clearHistory', 'login', 'pricing'].includes(message?.type)) {
+    if (!trustedHost(sender) || !['account', 'generate', 'check', 'history', 'clearHistory', 'login', ...Object.keys(BILLING_HASHES)].includes(message?.type)) {
         respond(failure('forbidden'))
         return
     }

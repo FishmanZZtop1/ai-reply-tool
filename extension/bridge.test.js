@@ -325,3 +325,14 @@ it('omits legacy language settings from restored history and the current draft',
     expect(history[0]).not.toHaveProperty('language')
     expect(history[0].input).not.toHaveProperty('language')
 })
+
+it('opens only the intended website plan and never passes arbitrary checkout input', async () => {
+    for (const [type, hash] of [['subscribe', '#extension-subscribe'], ['credits', '#extension-credits']]) {
+        expect(await send(type, { url: 'https://invalid.example' })).toMatchObject({ ok: true })
+        expect(tabs.create).toHaveBeenLastCalledWith({ url: SITE + '/' + hash })
+        expect(await send(type, null, { ...sender, frameId: 1 })).toMatchObject({ code: 'forbidden' })
+    }
+    expect(await send('constructor')).toMatchObject({ code: 'forbidden' })
+    expect(tabs.create).toHaveBeenCalledTimes(2)
+    expect(backend).not.toHaveBeenCalled()
+})
